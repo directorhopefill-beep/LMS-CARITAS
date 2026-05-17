@@ -29,8 +29,8 @@
   --auth-h:94px;
 }
 html{height:100%}
-body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--navy);padding-top:64px;overflow-y:auto;overflow-x:hidden}
-body.state-auth{padding-top:94px}
+body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--navy);overflow:hidden}
+/* body.state-auth padding removed — panels use position:fixed */
 body.state-auth #panel-m4,body.state-auth #panel-m5,body.state-auth #panel-m7{height:calc(100vh - 94px)}
 
 /* ── SHELL WRAPPER ── */
@@ -121,14 +121,17 @@ body.state-auth #panel-m4,body.state-auth #panel-m5,body.state-auth #panel-m7{he
 /* ── MODULE PANELS ── */
 .module-panel{
   display:none;
-  width:100%;
-  min-height:calc(100vh - 64px);
+  position:fixed;
+  top:64px;
+  left:0;right:0;bottom:0;
+  overflow-y:auto;
   overflow-x:hidden;
   background:var(--cream);
+  z-index:10;
 }
-body.state-auth .module-panel{min-height:calc(100vh - 94px)}
+body.state-auth .module-panel{top:94px}
 .module-panel.active{display:block !important}
-.module-panel:not(.active){display:none !important;pointer-events:none !important}
+.module-panel:not(.active){display:none !important;pointer-events:none !important;visibility:hidden !important}
 
 /* ── MOBILE BOTTOM NAV ── */
 #bottomNav{display:none;position:relative;background:#fff;border-top:1px solid var(--border);padding:6px 0;z-index:100;flex-shrink:0}
@@ -163,6 +166,10 @@ body.state-auth .module-panel{min-height:calc(100vh - 94px)}
 
 /* ── LOGIN MODAL ── */
 #loginModal{position:fixed;inset:0;z-index:2000;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.65);backdrop-filter:blur(4px);opacity:0;transition:opacity .3s}
+/* Global modal overlay */
+.modal-overlay{position:fixed;inset:0;z-index:2000;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.6);backdrop-filter:blur(3px)}
+.modal-overlay.open{display:flex}
+
 #loginModal.open{display:flex}
 #loginModal.ready{opacity:1}
 .lm-card{background:var(--white);border-radius:18px;width:100%;max-width:500px;box-shadow:var(--shadow-lg);transform:translateY(16px);transition:transform .3s;overflow:hidden;max-height:90vh;overflow-y:auto}
@@ -224,7 +231,7 @@ body.role-instructor #atab-m7,body.role-instructor #bnb-m7{display:none !importa
 #panel-m8 .m8-nav{position:sticky;top:0;z-index:50}
 
 /* ── ALL MODALS in panels use absolute ── */
-.module-panel .modal-overlay{position:absolute !important;top:0 !important}
+.module-panel 
 .module-panel #adminToast,#toast8,#adminToast{position:fixed !important;z-index:5000 !important}
 
 /* ── RESPONSIVE ── */
@@ -622,8 +629,8 @@ footer{background:#060f1e;padding:56px 40px 28px}
 .footer-divider{color:#1e293b}
 
 /* ── MODAL ── */
-.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px;opacity:0;pointer-events:none;transition:opacity .3s;backdrop-filter:blur(3px)}
-.modal-overlay.open{opacity:1;pointer-events:all}
+/* removed bad modal-overlay rule */
+/* handled by global open rule */
 .modal{background:var(--white);border-radius:16px;padding:36px;max-width:460px;width:100%;position:relative;transform:translateY(16px);transition:transform .3s;max-height:90vh;overflow-y:auto}
 .modal-overlay.open .modal{transform:translateY(0)}
 .modal-close{position:absolute;top:16px;right:16px;background:var(--cream);border:none;border-radius:8px;width:32px;height:32px;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--muted);transition:all .2s}
@@ -909,8 +916,8 @@ nav{background:var(--navy);padding:0 40px;display:flex;align-items:center;justif
 .rel-name{font-size:13px;font-weight:600;color:var(--navy);line-height:1.4;margin-bottom:3px}
 .rel-price{font-size:12.5px;color:var(--muted)}
 /* MODAL */
-.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px;opacity:0;pointer-events:none;transition:opacity .3s;backdrop-filter:blur(3px)}
-.modal-overlay.open{opacity:1;pointer-events:all}
+/* removed bad modal-overlay rule */
+/* handled by global open rule */
 .modal{background:var(--white);border-radius:16px;padding:36px;max-width:480px;width:100%;position:relative;transform:translateY(16px);transition:transform .3s;max-height:90vh;overflow-y:auto}
 .modal-overlay.open .modal{transform:translateY(0)}
 .modal-close{position:absolute;top:16px;right:16px;background:var(--cream);border:none;border-radius:8px;width:32px;height:32px;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--muted)}
@@ -2050,7 +2057,9 @@ function activatePanel(key) {
     panel.style.display = 'block';
     panel.classList.add('active');
   }
-  window.scrollTo(0, 0);
+  // With position:fixed panels, scroll is per-panel not window
+  var activePanel = document.getElementById('panel-' + key);
+  if (activePanel) activePanel.scrollTop = 0;
 }
 
 function updateAuthTabs(key) {
@@ -2263,11 +2272,27 @@ window.openLoginModal = openLoginModal;
 /* ── MODAL HELPERS — global, always available ── */
 function openModal(id) {
   var m = document.getElementById(id);
-  if (m) { m.classList.add('open'); m.style.display='flex'; }
+  if (!m) { showShellToast('Modal not found: ' + id); return; }
+  // Remove ALL inline styles then force flex
+  m.removeAttribute('style');
+  m.style.setProperty('display','flex','important');
+  m.style.setProperty('position','fixed','important');
+  m.style.setProperty('inset','0','important');
+  m.style.setProperty('z-index','9999','important');
+  m.style.setProperty('align-items','center','important');
+  m.style.setProperty('justify-content','center','important');
+  m.style.setProperty('background','rgba(0,0,0,.6)','important');
+  m.style.setProperty('padding','20px','important');
+  m.classList.add('open');
+  document.body.style.overflow = 'hidden';
 }
 function closeModal(id) {
   var m = document.getElementById(id);
-  if (m) { m.classList.remove('open'); m.style.display='none'; }
+  if (!m) return;
+  m.classList.remove('open');
+  m.removeAttribute('style');
+  m.style.setProperty('display','none','important');
+  document.body.style.overflow = '';
 }
 
 
@@ -2367,21 +2392,36 @@ function m7AddUser() {
   if (!name.trim()) {
     name = (document.getElementById('nuName') || {value:''}).value.trim();
   }
-  if (!name.trim() && (document.getElementById('nuFname'))) {
+  if (!name.trim()) {
     var errEl = document.getElementById('nuError');
-    if (errEl) { errEl.style.display='block'; errEl.textContent='Please enter a first name.'; }
+    if (errEl) { errEl.style.display='block'; errEl.textContent='Please enter a first and last name.'; }
     else adminToast('Please enter a name');
     return;
   }
-  if (!email) { adminToast('Please enter an email address'); return; }
+  if (!email) {
+    var errEl = document.getElementById('nuError');
+    if (errEl) { errEl.style.display='block'; errEl.textContent='Please enter an email address.'; }
+    else adminToast('Please enter an email address');
+    return;
+  }
   if (!/^[^@]+@[^@]+\.[^@]+$/.test(email)) { adminToast('Invalid email address'); return; }
-  if (!pass)  { adminToast('Please set a password'); return; }
+  if (!pass) {
+    var errEl = document.getElementById('nuError');
+    if (errEl) { errEl.style.display='block'; errEl.textContent='Please set a temporary password.'; }
+    else adminToast('Please set a password');
+    return;
+  }
 
   // Block creating an admin account via this form
   if (role === 'admin') { adminToast('Cannot create admin accounts via this form'); return; }
 
   var users = getUsers();
-  if (users[email]) { adminToast('An account with this email already exists'); return; }
+  if (users[email]) {
+    var errEl = document.getElementById('nuError');
+    if (errEl) { errEl.style.display='block'; errEl.textContent='An account with this email already exists.'; }
+    else adminToast('Account already exists');
+    return;
+  }
 
   var initials = name.split(' ').map(function(w){ return w[0]; }).join('').toUpperCase().slice(0,2);
   users[email] = {
@@ -2403,7 +2443,11 @@ function m7AddUser() {
 
   closeModal('addUserModal');
   adminToast('✓ Account created for ' + name + ' (' + role + ')');
-  setTimeout(renderUserTable, 100);
+  m7Log('New ' + role + ' account created: ' + name + ' (' + email + ')');
+  setTimeout(function() {
+    renderUserTable();
+    m7RefreshDash();
+  }, 100);
 }
 
 function editUser(email) {
@@ -2473,17 +2517,18 @@ function closeSidebar() {
 }
 
 // ── MODALS ──
-function openModal(id) { document.getElementById(id).classList.add('open'); }
-function closeModal(id) { document.getElementById(id).classList.remove('open'); }
-document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.modal-overlay.open').forEach(m => m.classList.remove('open')); });
+// openModal/closeModal defined above in shell
+document.addEventListener('keydown', function(e) { if (e.key === 'Escape') document.querySelectorAll('.modal-overlay.open').forEach(function(m){ m.classList.remove('open'); m.style.display='none'; }); });
 
 // ── TOAST ──
 function adminToast(msg) {
-  const t = document.getElementById('adminToast');
+  // Try admin toast first, fall back to shell toast
+  var t = document.getElementById('adminToast');
+  if (!t) { showShellToast(msg); return; }
   t.textContent = '✓ ' + msg;
   t.style.transform = 'translateX(-50%) translateY(0)';
   clearTimeout(t._tid);
-  t._tid = setTimeout(() => { t.style.transform = 'translateX(-50%) translateY(80px)'; }, 2800);
+  t._tid = setTimeout(function(){ t.style.transform = 'translateX(-50%) translateY(80px)'; }, 2800);
 }
 window.showToast = adminToast;
 
@@ -3144,7 +3189,83 @@ function m7UpdateDashStats() {
   }
 }
 
-</script>
+function m7RefreshDash() {
+  var users    = typeof getUsers    === 'function' ? getUsers()    : {};
+  var payments = typeof getPayments === 'function' ? getPayments() : [];
+  var certs    = typeof getCerts    === 'function' ? getCerts()    : [];
+  var courses  = typeof getCourses  === 'function' ? getCourses()  : [];
+
+  var userArr     = Object.values(users);
+  var learners    = userArr.filter(function(u){return u.role==='student';}).length;
+  var instructors = userArr.filter(function(u){return u.role==='instructor';}).length;
+  var revenue     = payments.filter(function(p){return p.status==='verified';})
+                            .reduce(function(a,p){return a+(p.amount||0);},0);
+  var pendingPay  = payments.filter(function(p){return p.status==='pending';}).length;
+  var certsN      = certs.filter(function(c){return c.status==='issued';}).length;
+  var activeCrs   = courses.filter(function(c){return c.status==='active';}).length;
+
+  function sv(id,val) { var el=document.getElementById(id); if(el) el.textContent=val; }
+
+  var hr = new Date().getHours();
+  var greet = hr<12 ? 'Good morning' : hr<17 ? 'Good afternoon' : 'Good evening';
+  var admin = users['admin@cohi.or.ke'];
+  var first = admin ? admin.name.split(' ')[0] : '';
+  sv('dash-greeting', greet + (first ? ', ' + first : '') + ' \u{1F44B}');
+  sv('dash-date', new Date().toLocaleDateString('en-KE',{weekday:'long',year:'numeric',month:'long',day:'numeric'}));
+
+  sv('ds-learners',    learners);
+  sv('ds-instructors', instructors);
+  sv('ds-revenue',     'KSh ' + revenue.toLocaleString());
+  sv('ds-pending-pay', pendingPay);
+  sv('ds-certs',       certsN);
+  sv('ds-courses',     activeCrs);
+
+  var tb = document.getElementById('ds-learner-body');
+  if (tb) {
+    var students = Object.entries(users)
+      .filter(function(e){return e[1].role==='student';})
+      .sort(function(a,b){return (b[1].createdAt||'') > (a[1].createdAt||'') ? 1 : -1;})
+      .slice(0,6);
+    if (students.length) {
+      tb.innerHTML = students.map(function(entry){
+        var em=entry[0]; var u=entry[1];
+        var jd = u.createdAt ? new Date(u.createdAt).toLocaleDateString('en-KE',{day:'numeric',month:'short'}) : '-';
+        return '<tr>'
+          +'<td style="font-weight:600">'+u.name+'</td>'
+          +'<td style="color:#6b7280;font-size:12px">'+em+'</td>'
+          +'<td style="font-size:12.5px">'+(u.course||'-')+'</td>'
+          +'<td style="font-size:12px;color:#6b7280">'+(u.county||'-')+'</td>'
+          +'<td style="font-size:12px;color:#6b7280">'+jd+'</td>'
+          +'</tr>';
+      }).join('');
+    } else {
+      tb.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:36px;color:#9ca3af">'
+        +'No learner accounts yet. Click <strong>+ Add Learner</strong> to get started.'
+        +'</td></tr>';
+    }
+  }
+
+  var pa = document.getElementById('ds-pending-actions');
+  if (pa) {
+    var acts = [];
+    if (pendingPay > 0) {
+      acts.push('<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:#fee2e2;border-radius:8px;margin-bottom:8px">'
+        +'<span>&#128179;</span><div style="flex:1;font-size:13px">'
+        +'<strong style="color:#991b1b">'+pendingPay+' pending payment'+(pendingPay!==1?'s':'')+'</strong>'
+        +'<div style="font-size:11.5px;color:#6b7280">Awaiting verification</div></div>'
+        +'<button class="tbl-btn" onclick="showAdminPage(\'payments\',null)">View</button></div>');
+    }
+    var pendC = certs.filter(function(c){return c.status==='pending';}).length;
+    if (pendC > 0) {
+      acts.push('<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:#dbeafe;border-radius:8px;margin-bottom:8px">'
+        +'<span>&#127942;</span><div style="flex:1;font-size:13px">'
+        +'<strong style="color:#1e3a8a">'+pendC+' certificate'+(pendC!==1?'s':'')+'</strong>'
+        +'<div style="font-size:11.5px;color:#6b7280">Exams passed, cert pending</div></div>'
+        +'<button class="tbl-btn" onclick="showAdminPage(\'certificates\',null)">Issue</button></div>');
+    }
+    pa.innerHTML = acts.length ? acts.join('') : '<div style="text-align:center;padding:12px;color:#9ca3af;font-size:13px">All clear &#10003;</div>';
+  }
+}</script>
 
 
 
@@ -7387,1149 +7508,1173 @@ document.addEventListener('keydown',e=>{
 </div><!-- /panel-m6 -->
 
 
-<div class="module-panel" id="panel-m7" style="display:none">
+
+<!-- ════════════════════════════════════════════════════════
+     ADMIN PANEL MODULE - PANEL M7
+     Self-contained: CSS, HTML, JS, Modals all here
+════════════════════════════════════════════════════════ -->
+<div class="module-panel" id="panel-m7">
 <style>
-/* ══════════════════════════════════════
-   M7 ADMIN PANEL — Complete Clean Layout
-   All rules scoped to #panel-m7
-══════════════════════════════════════ */
+/* ── ADMIN LAYOUT ─────────────────────────────────────── */
+#panel-m7{background:#f0ece3;display:flex;flex-direction:column;overflow:hidden}
+#panel-m7 .adm-shell{display:flex;height:100%;overflow:hidden}
 
-/* The panel itself acts as the shell */
-#panel-m7 {
-  background: #f0ece3;
-  display: flex !important;
-  flex-direction: row !important;
-  height: calc(100vh - 64px);
-  overflow: hidden;
-  padding: 0 !important;
-}
-body.state-auth #panel-m7 {
-  height: calc(100vh - 94px);
-}
+/* Sidebar */
+#panel-m7 .adm-sb{width:220px;min-width:220px;background:#0d1f3c;display:flex;flex-direction:column;height:100%;overflow:hidden;flex-shrink:0}
+#panel-m7 .adm-sb-brand{padding:16px;border-bottom:1px solid rgba(255,255,255,.08);flex-shrink:0}
+#panel-m7 .adm-sb-logo{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+#panel-m7 .adm-sb-icon{width:32px;height:32px;background:#c8921a;border-radius:7px;display:flex;align-items:center;justify-content:center;font-family:'DM Serif Display',serif;font-size:14px;color:#0d1f3c;font-weight:700;flex-shrink:0}
+#panel-m7 .adm-sb-title{font-family:'DM Serif Display',serif;color:#fff;font-size:13px;line-height:1.2}
+#panel-m7 .adm-sb-title small{font-family:'DM Sans',sans-serif;font-size:9px;color:#475569;display:block}
+#panel-m7 .adm-sb-badge{display:inline-flex;background:rgba(200,146,26,.15);border:1px solid rgba(200,146,26,.3);border-radius:4px;padding:3px 8px;font-size:10px;font-weight:700;color:#e8a820;text-transform:uppercase;letter-spacing:.06em}
+#panel-m7 .adm-user{padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.07);display:flex;align-items:center;gap:8px;flex-shrink:0}
+#panel-m7 .adm-user-av{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#c8921a,#f5c842);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:11px;color:#0d1f3c;flex-shrink:0}
+#panel-m7 .adm-user-name{font-size:12.5px;color:#fff;font-weight:600}
+#panel-m7 .adm-user-role{font-size:10px;color:#475569}
+#panel-m7 .adm-user-dot{width:7px;height:7px;border-radius:50%;background:#4ade80;flex-shrink:0;margin-left:auto;box-shadow:0 0 5px rgba(74,222,128,.5)}
+#panel-m7 .adm-nav{flex:1;overflow-y:auto;padding:6px 0;scrollbar-width:none}
+#panel-m7 .adm-nav::-webkit-scrollbar{display:none}
+#panel-m7 .adm-sec{font-size:9px;font-weight:700;color:#334155;letter-spacing:.12em;text-transform:uppercase;padding:10px 14px 3px}
+#panel-m7 .adm-btn{display:flex;align-items:center;gap:8px;padding:8px 14px;cursor:pointer;color:#94a3b8;font-size:12.5px;font-weight:500;border:none;background:none;width:100%;text-align:left;font-family:'DM Sans',sans-serif;border-left:3px solid transparent;transition:all .15s}
+#panel-m7 .adm-btn:hover{background:rgba(255,255,255,.05);color:#e2e8f0}
+#panel-m7 .adm-btn.active{background:rgba(200,146,26,.12);color:#e8a820;border-left-color:#e8a820;font-weight:600}
+#panel-m7 .adm-btn .badge{margin-left:auto;background:#b91c1c;color:#fff;font-size:9px;font-weight:700;padding:1px 6px;border-radius:6px}
+#panel-m7 .adm-btn .badge.g{background:#15803d}
+#panel-m7 .adm-btn .badge.a{background:#d97706}
+#panel-m7 .adm-sb-foot{padding:10px 14px;border-top:1px solid rgba(255,255,255,.07);flex-shrink:0;display:flex;flex-direction:column;gap:4px}
+#panel-m7 .adm-sb-foot-btn{display:flex;align-items:center;gap:8px;color:#475569;font-size:12px;cursor:pointer;padding:6px 0;background:none;border:none;width:100%;font-family:'DM Sans',sans-serif;transition:color .2s}
+#panel-m7 .adm-sb-foot-btn:hover{color:#94a3b8}
 
-/* ── SIDEBAR ─────────────────────── */
-#panel-m7 .admin-sidebar {
-  width: 240px;
-  min-width: 240px;
-  background: #0d1f3c;
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  overflow: hidden;
-  flex-shrink: 0;
-  position: relative !important;
-  transform: none !important;
-  transition: width .25s, min-width .25s;
-  z-index: 10;
-}
+/* Main */
+#panel-m7 .adm-main{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+#panel-m7 .adm-topbar{height:54px;background:#fff;border-bottom:1px solid #e5e0d5;display:flex;align-items:center;padding:0 18px;gap:10px;flex-shrink:0;box-shadow:0 1px 6px rgba(13,31,60,.06)}
+#panel-m7 .adm-topbar-title{font-family:'DM Serif Display',serif;font-size:18px;color:#0d1f3c}
+#panel-m7 .adm-topbar-right{display:flex;align-items:center;gap:8px;margin-left:auto}
+#panel-m7 .adm-body{flex:1;overflow-y:auto;padding:20px;background:#f0ece3;scrollbar-width:thin}
 
-/* Brand */
-#panel-m7 .sidebar-brand {
-  padding: 16px 16px 12px;
-  border-bottom: 1px solid rgba(255,255,255,.07);
-  flex-shrink: 0;
-}
-#panel-m7 .sb-logo {
-  display: flex; align-items: center; gap: 9px; margin-bottom: 10px;
-}
-#panel-m7 .sb-logo-icon {
-  width: 34px; height: 34px; background: #c8921a; border-radius: 8px;
-  display: flex; align-items: center; justify-content: center;
-  font-family: 'DM Serif Display',serif; font-size: 15px;
-  color: #0d1f3c; font-weight: 700; flex-shrink: 0;
-}
-#panel-m7 .sb-logo-text {
-  font-family: 'DM Serif Display',serif; color: #fff; font-size: 14px; line-height: 1.2;
-}
-#panel-m7 .sb-logo-text small {
-  font-family: 'DM Sans',sans-serif; font-size: 9px; color: #475569;
-  font-weight: 300; display: block; letter-spacing: .04em;
-}
-#panel-m7 .sb-admin-badge {
-  display: inline-flex; align-items: center; gap: 6px;
-  background: rgba(200,146,26,.15); border: 1px solid rgba(200,146,26,.3);
-  border-radius: 5px; padding: 4px 10px; font-size: 10.5px; font-weight: 700;
-  color: #e8a820; letter-spacing: .06em; text-transform: uppercase;
-}
+/* Pages */
+#panel-m7 .adm-page{display:none}
+#panel-m7 .adm-page.active{display:block}
 
-/* User info */
-#panel-m7 .admin-user {
-  padding: 12px 14px;
-  border-bottom: 1px solid rgba(255,255,255,.07);
-  display: flex; align-items: center; gap: 10px; flex-shrink: 0;
-}
-#panel-m7 .au-avatar {
-  width: 36px; height: 36px; border-radius: 50%;
-  background: linear-gradient(135deg,#c8921a,#f5c842);
-  display: flex; align-items: center; justify-content: center;
-  font-weight: 700; font-size: 12px; color: #0d1f3c; flex-shrink: 0;
-}
-#panel-m7 .au-name  { font-size: 13px; color: #fff; font-weight: 600; }
-#panel-m7 .au-role  { font-size: 10.5px; color: #475569; margin-top: 1px; }
-#panel-m7 .au-status {
-  width: 8px; height: 8px; border-radius: 50%; background: #4ade80;
-  flex-shrink: 0; margin-left: auto;
-  box-shadow: 0 0 6px rgba(74,222,128,.6);
-}
-
-/* Navigation */
-#panel-m7 .sb-nav {
-  flex: 1; overflow-y: auto; padding: 8px 0; scrollbar-width: none;
-}
-#panel-m7 .sb-nav::-webkit-scrollbar { display: none; }
-#panel-m7 .sb-section {
-  font-size: 9.5px; font-weight: 700; color: #334155;
-  letter-spacing: .12em; text-transform: uppercase;
-  padding: 12px 16px 4px;
-}
-#panel-m7 .sb-item {
-  display: flex; align-items: center; gap: 10px;
-  padding: 9px 16px; cursor: pointer;
-  color: #94a3b8; font-size: 13px; font-weight: 500;
-  transition: all .15s; border: none; background: none;
-  width: 100%; text-align: left; font-family: 'DM Sans',sans-serif;
-  border-left: 3px solid transparent;
-}
-#panel-m7 .sb-item:hover { background: rgba(255,255,255,.05); color: #e2e8f0; }
-#panel-m7 .sb-item.active {
-  background: rgba(200,146,26,.12); color: #e8a820;
-  border-left-color: #e8a820; font-weight: 600;
-}
-#panel-m7 .sb-icon { font-size: 16px; width: 22px; text-align: center; flex-shrink: 0; }
-#panel-m7 .sb-badge {
-  margin-left: auto; background: #b91c1c; color: #fff;
-  font-size: 9.5px; font-weight: 700; padding: 2px 6px;
-  border-radius: 8px; min-width: 20px; text-align: center;
-}
-#panel-m7 .sb-badge.green  { background: #15803d; }
-#panel-m7 .sb-badge.amber  { background: #d97706; }
-#panel-m7 .sb-badge.blue   { background: #1d4ed8; }
-
-/* Sidebar footer */
-#panel-m7 .sb-footer {
-  padding: 12px 14px;
-  border-top: 1px solid rgba(255,255,255,.07);
-  flex-shrink: 0;
-}
-#panel-m7 .sb-foot-btn {
-  display: flex; align-items: center; gap: 9px; color: #475569;
-  font-size: 12.5px; cursor: pointer; padding: 7px 0;
-  background: none; border: none; width: 100%; text-align: left;
-  font-family: 'DM Sans',sans-serif; transition: color .2s;
-}
-#panel-m7 .sb-foot-btn:hover { color: #94a3b8; }
-
-/* ── MAIN AREA ────────────────────── */
-#panel-m7 .admin-main {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  min-width: 0;
-  background: #f0ece3;
-}
-
-/* Topbar */
-#panel-m7 .admin-topbar {
-  height: 56px;
-  background: #fff;
-  border-bottom: 1px solid #e5e0d5;
-  display: flex; align-items: center;
-  padding: 0 20px; gap: 12px;
-  flex-shrink: 0;
-  box-shadow: 0 1px 8px rgba(13,31,60,.07);
-}
-#panel-m7 .at-hamburger {
-  background: none; border: none; font-size: 20px;
-  cursor: pointer; color: #6b7280; display: none; padding: 4px;
-  border-radius: 6px; transition: all .2s;
-}
-#panel-m7 .at-hamburger:hover { background: #f4f0e8; color: #0d1f3c; }
-#panel-m7 .at-breadcrumb { display: flex; align-items: center; gap: 6px; }
-#panel-m7 .at-page-title {
-  font-family: 'DM Serif Display',serif; font-size: 18px; color: #0d1f3c;
-}
-#panel-m7 .at-sep { color: #d1cdc6; }
-#panel-m7 .at-sub { font-size: 12.5px; color: #94a3b8; }
-#panel-m7 .at-right { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-#panel-m7 .at-search {
-  display: flex; align-items: center; gap: 8px;
-  background: #f4f0e8; border: 1.5px solid #e5e0d5;
-  border-radius: 8px; padding: 6px 12px;
-  width: 220px; transition: all .2s;
-}
-#panel-m7 .at-search:focus-within { border-color: #c8921a; background: #fff; }
-#panel-m7 .at-search input {
-  background: none; border: none; outline: none;
-  font-family: 'DM Sans',sans-serif; font-size: 13px; color: #0d1f3c; width: 100%;
-}
-#panel-m7 .at-icon-btn {
-  width: 36px; height: 36px; border-radius: 8px;
-  border: 1.5px solid #e5e0d5; background: #fff;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 16px; cursor: pointer; color: #6b7280;
-  transition: all .2s; position: relative;
-}
-#panel-m7 .at-icon-btn:hover { border-color: #0d1f3c; color: #0d1f3c; }
-#panel-m7 .at-notif-dot {
-  position: absolute; top: 4px; right: 4px;
-  width: 8px; height: 8px; background: #b91c1c;
-  border-radius: 50%; border: 2px solid #fff;
-}
-#panel-m7 .at-btn {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 7px 16px; border-radius: 7px;
-  font-family: 'DM Sans',sans-serif; font-size: 13px;
-  font-weight: 600; cursor: pointer; transition: all .2s;
-  border: none; white-space: nowrap;
-}
-#panel-m7 .at-btn-primary { background: #0d1f3c; color: #fff; }
-#panel-m7 .at-btn-primary:hover { background: #152d54; }
-
-/* Body (scrollable content area) */
-#panel-m7 .admin-body {
-  flex: 1;
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding: 22px;
-  background: #f0ece3;
-  scrollbar-width: thin;
-  scrollbar-color: #d1cdc6 transparent;
-}
-
-/* ── PAGE SECTIONS ────────────────── */
-#panel-m7 .admin-page { display: none; }
-#panel-m7 .admin-page.active { display: block; }
-
-/* Page header */
-#panel-m7 .page-hd {
-  display: flex; align-items: flex-start;
-  justify-content: space-between; margin-bottom: 20px;
-  flex-wrap: wrap; gap: 12px;
-}
-#panel-m7 .page-hd-left h2 {
-  font-family: 'DM Serif Display',serif; font-size: 22px; color: #0d1f3c; margin-bottom: 3px;
-}
-#panel-m7 .page-hd-left p { font-size: 13.5px; color: #6b7280; }
-#panel-m7 .page-hd-right { display: flex; gap: 8px; flex-wrap: wrap; }
-
-/* Stats row */
-#panel-m7 .stat-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 14px; margin-bottom: 20px;
-}
-#panel-m7 .stat-card {
-  background: #fff; border: 1px solid #e5e0d5; border-radius: 12px;
-  padding: 18px 16px; position: relative; overflow: hidden;
-  transition: all .2s; cursor: default;
-}
-#panel-m7 .stat-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(13,31,60,.1);
-}
-#panel-m7 .stat-card::before {
-  content: ''; position: absolute; top: 0; left: 0; right: 0;
-  height: 3px; border-radius: 12px 12px 0 0;
-}
-#panel-m7 .sc-gold::before  { background: #c8921a; }
-#panel-m7 .sc-green::before { background: #15803d; }
-#panel-m7 .sc-blue::before  { background: #1d4ed8; }
-#panel-m7 .sc-red::before   { background: #b91c1c; }
-#panel-m7 .sc-purple::before{ background: #5b21b6; }
-#panel-m7 .sc-teal::before  { background: #0d9488; }
-#panel-m7 .sc-icon  { font-size: 22px; margin-bottom: 8px; }
-#panel-m7 .sc-val   { font-family: 'DM Serif Display',serif; font-size: 28px; color: #0d1f3c; line-height: 1; margin-bottom: 4px; }
-#panel-m7 .sc-label { font-size: 12px; color: #6b7280; font-weight: 500; }
-#panel-m7 .sc-trend { font-size: 11px; margin-top: 6px; font-weight: 600; }
-#panel-m7 .trend-up   { color: #15803d; }
-#panel-m7 .trend-down { color: #b91c1c; }
-#panel-m7 .trend-flat { color: #6b7280; }
+/* Stat cards */
+#panel-m7 .stat-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;margin-bottom:18px}
+#panel-m7 .stat-card{background:#fff;border:1px solid #e5e0d5;border-radius:11px;padding:16px;position:relative;overflow:hidden}
+#panel-m7 .stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;border-radius:11px 11px 0 0}
+#panel-m7 .sc-gold::before{background:#c8921a}#panel-m7 .sc-green::before{background:#15803d}
+#panel-m7 .sc-blue::before{background:#1d4ed8}#panel-m7 .sc-red::before{background:#b91c1c}
+#panel-m7 .sc-purple::before{background:#5b21b6}#panel-m7 .sc-teal::before{background:#0d9488}
+#panel-m7 .sc-icon{font-size:20px;margin-bottom:6px}
+#panel-m7 .sc-val{font-family:'DM Serif Display',serif;font-size:26px;color:#0d1f3c;line-height:1;margin-bottom:3px}
+#panel-m7 .sc-label{font-size:11.5px;color:#6b7280}
 
 /* Cards */
-#panel-m7 .card {
-  background: #fff; border: 1px solid #e5e0d5; border-radius: 12px;
-  overflow: hidden; margin-bottom: 16px;
-}
-#panel-m7 .card-hd {
-  padding: 14px 18px; border-bottom: 1px solid #f0ece3;
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-}
-#panel-m7 .card-hd h3 { font-size: 14px; font-weight: 700; color: #0d1f3c; }
-#panel-m7 .card-body { padding: 18px; }
+#panel-m7 .card{background:#fff;border:1px solid #e5e0d5;border-radius:11px;overflow:hidden;margin-bottom:14px}
+#panel-m7 .card-hd{padding:12px 16px;border-bottom:1px solid #f0ece3;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#panel-m7 .card-hd h3{font-size:14px;font-weight:700;color:#0d1f3c}
+#panel-m7 .card-body{padding:16px}
 
-/* Grid layouts */
-#panel-m7 .two-col   { display: grid; grid-template-columns: 1fr 320px; gap: 16px; margin-bottom: 16px; }
-#panel-m7 .three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-bottom: 16px; }
-
-/* Table */
-#panel-m7 .table-wrap { overflow-x: auto; }
-#panel-m7 .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-#panel-m7 .data-table th {
-  text-align: left; padding: 10px 14px;
-  font-size: 10.5px; font-weight: 700; color: #6b7280;
-  letter-spacing: .07em; text-transform: uppercase;
-  border-bottom: 2px solid #e5e0d5; background: #faf9f7;
-  white-space: nowrap;
-}
-#panel-m7 .data-table td {
-  padding: 11px 14px; border-bottom: 1px solid #f4f0e8;
-  color: #0d1f3c; vertical-align: middle;
-}
-#panel-m7 .data-table tr:last-child td { border-bottom: none; }
-#panel-m7 .data-table tr:hover td { background: rgba(13,31,60,.015); }
-#panel-m7 .cell-avatar { display: flex; align-items: center; gap: 10px; }
-#panel-m7 .tbl-av {
-  width: 32px; height: 32px; border-radius: 50%;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 11px; font-weight: 700; color: #fff; flex-shrink: 0;
-}
-#panel-m7 .tbl-name { font-weight: 600; font-size: 13.5px; }
-#panel-m7 .tbl-sub  { font-size: 11.5px; color: #6b7280; margin-top: 1px; }
-#panel-m7 .tbl-actions { display: flex; gap: 5px; flex-wrap: wrap; }
-#panel-m7 .tbl-btn {
-  padding: 5px 11px; border-radius: 5px;
-  font-family: 'DM Sans',sans-serif; font-size: 11.5px; font-weight: 600;
-  cursor: pointer; transition: all .18s;
-  border: 1.5px solid #e5e0d5; background: #fff; color: #6b7280;
-}
-#panel-m7 .tbl-btn:hover      { border-color: #0d1f3c; color: #0d1f3c; }
-#panel-m7 .tbl-btn.primary    { background: #0d1f3c; color: #fff; border-color: #0d1f3c; }
-#panel-m7 .tbl-btn.primary:hover { background: #152d54; }
-#panel-m7 .tbl-btn.danger     { background: #fee2e2; color: #991b1b; border-color: transparent; }
-#panel-m7 .tbl-btn.danger:hover  { background: #b91c1c; color: #fff; }
-#panel-m7 .tbl-btn.success    { background: #dcfce7; color: #166534; border-color: transparent; }
+/* Tables */
+#panel-m7 .tbl-wrap{overflow-x:auto}
+#panel-m7 .dtbl{width:100%;border-collapse:collapse;font-size:13px}
+#panel-m7 .dtbl th{text-align:left;padding:9px 14px;font-size:10px;font-weight:700;color:#6b7280;letter-spacing:.07em;text-transform:uppercase;border-bottom:2px solid #e5e0d5;background:#faf9f7;white-space:nowrap}
+#panel-m7 .dtbl td{padding:10px 14px;border-bottom:1px solid #f4f0e8;color:#0d1f3c;vertical-align:middle}
+#panel-m7 .dtbl tr:last-child td{border-bottom:none}
+#panel-m7 .dtbl tr:hover td{background:rgba(13,31,60,.015)}
+#panel-m7 .cell-av{display:flex;align-items:center;gap:9px}
+#panel-m7 .av{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;color:#fff;flex-shrink:0}
+#panel-m7 .cell-name{font-weight:600;font-size:13px}
+#panel-m7 .cell-sub{font-size:11px;color:#6b7280;margin-top:1px}
 
 /* Chips */
-#panel-m7 .chip {
-  display: inline-block; font-size: 11px; font-weight: 700;
-  padding: 3px 9px; border-radius: 4px; white-space: nowrap;
-}
-#panel-m7 .chip-green  { background: #dcfce7; color: #166534; }
-#panel-m7 .chip-red    { background: #fee2e2; color: #991b1b; }
-#panel-m7 .chip-blue   { background: #dbeafe; color: #1e3a8a; }
-#panel-m7 .chip-amber  { background: #fef3c7; color: #92400e; }
-#panel-m7 .chip-purple { background: #ede9fe; color: #5b21b6; }
-#panel-m7 .chip-grey   { background: #f1f5f9; color: #475569; }
-#panel-m7 .chip-gold   { background: rgba(200,146,26,.12); color: #92400e; }
+#panel-m7 .chip{display:inline-block;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:4px;white-space:nowrap}
+#panel-m7 .chip-g{background:#dcfce7;color:#166534}#panel-m7 .chip-r{background:#fee2e2;color:#991b1b}
+#panel-m7 .chip-b{background:#dbeafe;color:#1e3a8a}#panel-m7 .chip-a{background:#fef3c7;color:#92400e}
+#panel-m7 .chip-p{background:#ede9fe;color:#5b21b6}#panel-m7 .chip-gr{background:#f1f5f9;color:#475569}
 
-/* Progress bar */
-#panel-m7 .mini-bar  { height: 5px; background: #f0ece3; border-radius: 3px; overflow: hidden; margin-top: 5px; }
-#panel-m7 .mini-fill { height: 100%; border-radius: 3px; }
+/* Buttons */
+#panel-m7 .btn-p{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;background:#0d1f3c;color:#fff;border:none;border-radius:7px;font-family:'DM Sans',sans-serif;font-size:12.5px;font-weight:600;cursor:pointer;transition:all .2s}
+#panel-m7 .btn-p:hover{background:#152d54}
+#panel-m7 .btn-o{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;background:#fff;color:#6b7280;border:1.5px solid #e5e0d5;border-radius:7px;font-family:'DM Sans',sans-serif;font-size:12.5px;font-weight:600;cursor:pointer;transition:all .2s}
+#panel-m7 .btn-o:hover{border-color:#0d1f3c;color:#0d1f3c}
+#panel-m7 .btn-g{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;background:#dcfce7;color:#166534;border:none;border-radius:5px;font-family:'DM Sans',sans-serif;font-size:11px;font-weight:700;cursor:pointer;transition:all .2s}
+#panel-m7 .btn-g:hover{background:#15803d;color:#fff}
+#panel-m7 .btn-r{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;background:#fee2e2;color:#991b1b;border:none;border-radius:5px;font-family:'DM Sans',sans-serif;font-size:11px;font-weight:700;cursor:pointer;transition:all .2s}
+#panel-m7 .btn-r:hover{background:#b91c1c;color:#fff}
+#panel-m7 .acts{display:flex;gap:5px;flex-wrap:wrap}
 
-/* Bar chart */
-#panel-m7 .bar-chart {
-  display: flex; align-items: flex-end; gap: 6px;
-  height: 140px; padding: 0 4px;
-  border-bottom: 2px solid #e5e0d5; margin-bottom: 8px;
-}
-#panel-m7 .bc-bar {
-  flex: 1; border-radius: 4px 4px 0 0;
-  transition: opacity .2s; cursor: pointer; min-width: 8px; position: relative;
-}
-#panel-m7 .bc-bar:hover { opacity: .75; }
-#panel-m7 .bc-labels { display: flex; gap: 6px; }
-#panel-m7 .bc-lbl { flex: 1; font-size: 10px; color: #9ca3af; text-align: center; white-space: nowrap; overflow: hidden; }
+/* Quick action buttons */
+#panel-m7 .qa-btn{display:flex;align-items:center;gap:8px;padding:10px 14px;background:#f4f0e8;border:1.5px solid #e5e0d5;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;color:#0d1f3c;cursor:pointer;transition:all .2s;width:100%;text-align:left;margin-bottom:7px}
+#panel-m7 .qa-btn:hover{background:#0d1f3c;color:#fff;border-color:#0d1f3c}
+#panel-m7 .qa-btn:last-child{margin-bottom:0}
+
+/* Page header */
+#panel-m7 .ph{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px}
+#panel-m7 .ph h2{font-family:'DM Serif Display',serif;font-size:20px;color:#0d1f3c;margin-bottom:2px}
+#panel-m7 .ph p{font-size:13px;color:#6b7280}
+#panel-m7 .ph-r{display:flex;gap:8px;flex-wrap:wrap}
 
 /* Form */
-#panel-m7 .form-grid   { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-#panel-m7 .form-group  { margin-bottom: 14px; }
-#panel-m7 .form-group label {
-  display: block; font-size: 11.5px; font-weight: 700; color: #374151;
-  margin-bottom: 5px; letter-spacing: .04em; text-transform: uppercase;
-}
-#panel-m7 .form-input {
-  width: 100%; padding: 9px 13px; border: 1.5px solid #e5e0d5; border-radius: 7px;
-  font-family: 'DM Sans',sans-serif; font-size: 13.5px; color: #0d1f3c;
-  background: #faf9f7; outline: none; transition: border-color .2s; appearance: none;
-}
-#panel-m7 .form-input:focus { border-color: #c8921a; background: #fff; }
-#panel-m7 .form-select {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='7'%3E%3Cpath d='M1 1l4.5 4.5L10 1' stroke='%236B7280' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");
-  background-repeat: no-repeat; background-position: right 12px center; padding-right: 30px;
-}
-#panel-m7 .form-actions { display: flex; gap: 10px; margin-top: 18px; }
-#panel-m7 .btn-save {
-  background: #15803d; color: #fff; border: none; padding: 10px 26px;
-  border-radius: 7px; font-family: 'DM Sans',sans-serif;
-  font-size: 14px; font-weight: 700; cursor: pointer; transition: all .2s;
-}
-#panel-m7 .btn-save:hover { background: #166534; transform: translateY(-1px); }
-#panel-m7 .btn-cancel {
-  background: #fff; color: #6b7280; border: 1.5px solid #e5e0d5;
-  padding: 10px 22px; border-radius: 7px; font-family: 'DM Sans',sans-serif;
-  font-size: 14px; font-weight: 600; cursor: pointer; transition: all .2s;
-}
-#panel-m7 .btn-cancel:hover { border-color: #0d1f3c; color: #0d1f3c; }
+#panel-m7 .fg{margin-bottom:13px}
+#panel-m7 .fg label{display:block;font-size:11px;font-weight:700;color:#374151;margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em}
+#panel-m7 .fi{width:100%;padding:8px 12px;border:1.5px solid #e5e0d5;border-radius:7px;font-family:'DM Sans',sans-serif;font-size:13.5px;color:#0d1f3c;background:#faf9f7;outline:none;transition:border-color .2s;appearance:none}
+#panel-m7 .fi:focus{border-color:#c8921a;background:#fff}
+#panel-m7 .fg-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#panel-m7 .mini-bar{height:5px;background:#f0ece3;border-radius:3px;overflow:hidden;margin-top:4px}
+#panel-m7 .mini-fill{height:100%;border-radius:3px}
 
-/* Toggle switch */
-#panel-m7 .sw-wrap  { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
-#panel-m7 .sw { width: 38px; height: 20px; background: #d1cdc6; border-radius: 10px; position: relative; cursor: pointer; transition: background .2s; flex-shrink: 0; }
-#panel-m7 .sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; background: #fff; border-radius: 50%; transition: transform .2s; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
-#panel-m7 .sw.on { background: #15803d; }
-#panel-m7 .sw.on::after { transform: translateX(18px); }
-#panel-m7 .sw-label { font-size: 13.5px; color: #0d1f3c; font-weight: 500; }
-
-/* Modal */
-#panel-m7 .modal-overlay {
-  position: fixed; inset: 0; background: rgba(0,0,0,.55);
-  z-index: 2000; display: none; align-items: center; justify-content: center; padding: 20px;
-  backdrop-filter: blur(2px);
-}
-#panel-m7 .modal-overlay.open { display: flex; }
-#panel-m7 .modal-box {
-  background: #fff; border-radius: 14px; padding: 28px;
-  max-width: 520px; width: 100%;
-  box-shadow: 0 20px 60px rgba(13,31,60,.25);
-  max-height: 90vh; overflow-y: auto;
-}
-#panel-m7 .modal-hd {
-  display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px;
-}
-#panel-m7 .modal-hd h3 { font-family: 'DM Serif Display',serif; font-size: 20px; color: #0d1f3c; }
-#panel-m7 .modal-close {
-  background: #f4f0e8; border: none; border-radius: 7px;
-  width: 30px; height: 30px; font-size: 18px; cursor: pointer;
-  color: #6b7280; display: flex; align-items: center; justify-content: center;
-}
-#panel-m7 .modal-actions { display: flex; gap: 10px; margin-top: 20px; }
-
-/* Log */
-#panel-m7 .log-item { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-bottom: 1px solid #f0ece3; }
-#panel-m7 .log-item:last-child { border-bottom: none; }
-#panel-m7 .log-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 5px; flex-shrink: 0; }
-#panel-m7 .log-msg { font-size: 13.5px; color: #0d1f3c; line-height: 1.5; flex: 1; }
-#panel-m7 .log-time { font-size: 11.5px; color: #94a3b8; margin-top: 2px; }
+/* Pending card */
+#panel-m7 .pend-card{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;margin-bottom:7px;font-size:13px}
+#panel-m7 .pend-card:last-child{margin-bottom:0}
 
 /* Toast */
-#adminToast {
-  position: fixed; bottom: 22px; left: 50%;
-  transform: translateX(-50%) translateY(80px);
-  background: #0d1f3c; color: #fff; padding: 11px 24px;
-  border-radius: 9px; font-size: 13.5px; font-weight: 500;
-  z-index: 9999; transition: transform .38s cubic-bezier(.34,1.56,.64,1);
-  box-shadow: 0 8px 32px rgba(13,31,60,.3); white-space: nowrap;
-  pointer-events: none; max-width: calc(100vw - 32px); text-align: center;
-}
+#m7toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(100px);background:#0d1f3c;color:#fff;padding:10px 22px;border-radius:9px;font-size:13.5px;font-weight:500;z-index:99999;transition:transform .35s cubic-bezier(.34,1.56,.64,1);white-space:nowrap;pointer-events:none;box-shadow:0 8px 32px rgba(13,31,60,.35)}
 
-/* Responsive */
-@media(max-width: 860px) {
-  #panel-m7 .admin-sidebar { position: absolute !important; height: 100%; z-index: 200; width: 0 !important; min-width: 0 !important; }
-  #panel-m7 .admin-sidebar.mobile-open { width: 240px !important; min-width: 240px !important; box-shadow: 4px 0 20px rgba(0,0,0,.25); }
-  #panel-m7 .at-hamburger { display: flex !important; }
-  #panel-m7 .two-col, #panel-m7 .three-col { grid-template-columns: 1fr; }
-  #panel-m7 .form-grid { grid-template-columns: 1fr; }
-  #panel-m7 .at-search { display: none; }
+@media(max-width:860px){
+  #panel-m7 .adm-sb{position:absolute;width:0;overflow:hidden;z-index:100;height:100%}
+  #panel-m7 .adm-sb.open{width:220px;box-shadow:4px 0 20px rgba(0,0,0,.3)}
+  #panel-m7 .fg-row{grid-template-columns:1fr}
 }
-@media(max-width: 600px) {
-  #panel-m7 .stat-row { grid-template-columns: 1fr 1fr; }
-  #panel-m7 .admin-body { padding: 14px; }
-  #panel-m7 .card-hd, #panel-m7 .card-body { padding: 12px 14px; }
+@media(max-width:600px){
+  #panel-m7 .adm-body{padding:12px}
+  #panel-m7 .stat-row{grid-template-columns:1fr 1fr}
 }
 </style>
 
-<!-- ADMIN SHELL: sidebar + main side by side -->
-<div class="admin-shell" style="display:flex;height:100%;overflow:hidden;">
-<aside class="admin-sidebar" id="adminSidebar">
-  <div class="sidebar-brand">
-    <div class="sb-logo">
-      <div class="sb-logo-icon">C</div>
-      <div class="sb-logo-text">COHI<small>Admin & Instructor</small></div>
-    </div>
-    <div class="sb-admin-badge">⚙ Admin Panel</div>
-  </div>
+<!-- Toast -->
+<div id="m7toast"></div>
 
-  <div class="admin-user">
-    <div class="au-avatar">AN</div>
+<!-- Shell -->
+<div class="adm-shell">
+
+<!-- SIDEBAR -->
+<div class="adm-sb" id="m7sb">
+  <div class="adm-sb-brand">
+    <div class="adm-sb-logo">
+      <div class="adm-sb-icon">C</div>
+      <div class="adm-sb-title">COHI<small>Admin Portal</small></div>
+    </div>
+    <div class="adm-sb-badge">⚙ Admin Panel</div>
+  </div>
+  <div class="adm-user">
+    <div class="adm-user-av" id="m7-av">AN</div>
     <div>
-      <div class="au-name">Allan Ndata</div>
-      <div class="au-role">Super Admin · Founder</div>
+      <div class="adm-user-name" id="m7-uname">Allan Ndata</div>
+      <div class="adm-user-role">Super Admin</div>
     </div>
-    <div class="au-status"></div>
+    <div class="adm-user-dot"></div>
   </div>
-
-  <nav class="sb-nav">
-    <div class="sb-section">Overview</div>
-    <button class="sb-item active" onclick="showAdminPage('dashboard',this)"><span class="sb-icon">📊</span>Dashboard</button>
-    <button class="sb-item" onclick="showAdminPage('analytics',this)"><span class="sb-icon">📈</span>Analytics<span class="sb-badge green">Live</span></button>
-
-    <div class="sb-section">People</div>
-    <button class="sb-item" onclick="showAdminPage('users',this)"><span class="sb-icon">👥</span>Learners<span class="sb-badge">1,204</span></button>
-    <button class="sb-item" onclick="showAdminPage('instructors',this)"><span class="sb-icon">🎓</span>Instructors<span class="sb-badge green">8</span></button>
-    <button class="sb-item" onclick="showAdminPage('enrolments',this)"><span class="sb-icon">📋</span>Enrolments<span class="sb-badge amber">12</span></button>
-
-    <div class="sb-section">Academic</div>
-    <button class="sb-item" onclick="showAdminPage('courses',this)"><span class="sb-icon">📚</span>Courses</button>
-    <button class="sb-item" onclick="showAdminPage('exams',this)"><span class="sb-icon">📝</span>Exams & Results</button>
-    <button class="sb-item" onclick="showAdminPage('certificates',this)"><span class="sb-icon">🏆</span>Certificates</button>
-
-    <div class="sb-section">Finance</div>
-    <button class="sb-item" onclick="showAdminPage('payments',this)"><span class="sb-icon">💳</span>Payments<span class="sb-badge amber">3</span></button>
-    <button class="sb-item" onclick="showAdminPage('invoices',this)"><span class="sb-icon">📄</span>Invoices</button>
-
-    <div class="sb-section">System</div>
-    <button class="sb-item" onclick="showAdminPage('logs',this)"><span class="sb-icon">🔍</span>Activity Logs</button>
-    <button class="sb-item" onclick="showAdminPage('settings',this)"><span class="sb-icon">⚙️</span>Settings</button>
+  <nav class="adm-nav">
+    <div class="adm-sec">Overview</div>
+    <button class="adm-btn active" id="m7nav-dashboard"   onclick="m7Page('dashboard',this)">📊 Dashboard</button>
+    <button class="adm-btn" id="m7nav-analytics"          onclick="m7Page('analytics',this)">📈 Analytics</button>
+    <div class="adm-sec">People</div>
+    <button class="adm-btn" id="m7nav-users"              onclick="m7Page('users',this)">👥 Learners</button>
+    <button class="adm-btn" id="m7nav-instructors"        onclick="m7Page('instructors',this)">🎓 Instructors</button>
+    <button class="adm-btn" id="m7nav-enrolments"         onclick="m7Page('enrolments',this)">📋 Enrolments</button>
+    <div class="adm-sec">Academic</div>
+    <button class="adm-btn" id="m7nav-courses"            onclick="m7Page('courses',this)">📚 Courses</button>
+    <button class="adm-btn" id="m7nav-certificates"       onclick="m7Page('certificates',this)">🏆 Certificates</button>
+    <div class="adm-sec">Finance</div>
+    <button class="adm-btn" id="m7nav-payments"           onclick="m7Page('payments',this)">💳 Payments</button>
+    <div class="adm-sec">System</div>
+    <button class="adm-btn" id="m7nav-logs"               onclick="m7Page('logs',this)">🔍 Activity Logs</button>
+    <button class="adm-btn" id="m7nav-settings"           onclick="m7Page('settings',this)">⚙️ Settings</button>
   </nav>
-
-  <div class="sb-footer">
-    <button class="sb-foot-btn" onclick="adminToast('Opening COHI public site…')"><span>🌐</span>View Public Site</button>
-    <button class="sb-foot-btn" onclick="adminToast('Logging out…')"><span>🚪</span>Log Out</button>
-  </div>
-</aside>
-<div class="admin-main">
-
-  <!-- Topbar -->
-  <div class="admin-topbar">
-    <button class="at-hamburger" onclick="toggleAdminSidebar()">☰</button>
-    <div>
-      <div class="at-page-title" id="adminPageTitle">Dashboard</div>
-      <div class="at-breadcrumb"><span>Admin</span><span class="at-bc-sep">›</span><span id="adminPageCrumb">Overview</span></div>
-    </div>
-    <div class="at-search">
-      <span style="color:var(--muted);font-size:15px">🔍</span>
-      <input type="text" placeholder="Search learners, courses, payments…" oninput="handleAdminSearch(this.value)"/>
-    </div>
-    <div class="at-actions">
-      <button class="at-btn at-btn-outline" onclick="adminToast('Exporting report…')">⬇ Export</button>
-      <button class="at-btn at-btn-primary" onclick="openModal('addUserModal')">+ Add Learner</button>
-      <div class="at-notif">
-        <button class="at-notif-btn" onclick="adminToast('3 notifications: 2 pending payments, 1 failed exam')">🔔</button>
-        <div class="at-notif-dot"></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Body -->
-  <div class="admin-body">
-
-<!-- ═══════ DASHBOARD PAGE ═══════ -->
-<div class="admin-page active" id="apage-dashboard">
-  <div class="page-header">
-    <div class="ph-left">
-      <h1>Good morning 👋</h1>
-      <p>Here's your COHI platform overview for today — Wednesday, 18 June 2025</p>
-    </div>
-    <div class="ph-actions">
-      <button class="at-btn at-btn-outline" onclick="adminToast('Refreshing data…')">↻ Refresh</button>
-      <button class="at-btn at-btn-primary" onclick="showAdminPage('analytics',document.querySelector('.sb-item:nth-child(2)'))">View Analytics →</button>
-    </div>
-  </div>
-
-  <!-- Stats -->
-  <div class="stat-row">
-    <div class="stat-card c-gold">
-      <div class="sc-icon">👥</div><div class="sc-val">1,204</div>
-      <div class="sc-label">Total learners</div>
-      <div class="sc-trend up">↑ +18 this week</div>
-    </div>
-    <div class="stat-card c-green">
-      <div class="sc-icon">📚</div><div class="sc-val">286</div>
-      <div class="sc-label">Active enrolments</div>
-      <div class="sc-trend up">↑ 12 new today</div>
-    </div>
-    <div class="stat-card c-blue">
-      <div class="sc-icon">💳</div><div class="sc-val" id="dash-revenue">—</div><div class="sc-label">Revenue this month</div>
-      <div class="sc-trend up">↑ +22% vs last month</div>
-    </div>
-    <div class="stat-card c-purple">
-      <div class="sc-icon">🏆</div><div class="sc-val" id="dash-certs">—</div><div class="sc-label">Certificates issued</div>
-      <div class="sc-trend up">↑ 14 this week</div>
-    </div>
-    <div class="stat-card c-red">
-      <div class="sc-icon">📝</div><div class="sc-val">94%</div>
-      <div class="sc-label">Exam pass rate</div>
-      <div class="sc-trend neutral">→ Stable</div>
-    </div>
-    <div class="stat-card c-amber">
-      <div class="sc-icon">⏳</div><div class="sc-val">3</div>
-      <div class="sc-label">Pending payments</div>
-      <div class="sc-trend down">↑ needs action</div>
-    </div>
-  </div>
-
-  <div class="two-col">
-    <!-- Enrolment trend chart -->
-    <div class="card">
-      <div class="card-hd">
-        <h3>Enrolment Trend — Last 12 Months</h3>
-        <span style="font-size:12px;color:var(--muted)">Total: 1,204</span>
-      </div>
-      <div class="card-body">
-        <div class="chart-area" id="dashChart">
-          <!-- bars rendered by JS -->
-        </div>
-        <div class="ca-label-row" id="dashChartLabels"></div>
-      </div>
-    </div>
-
-    <!-- Right column -->
-    <div style="display:flex;flex-direction:column;gap:14px">
-      <!-- Recent enrolments -->
-      <div class="card">
-        <div class="card-hd">
-          <h3>Recent Enrolments</h3>
-          <button class="tbl-btn tbl-btn-outline" onclick="showAdminPage('enrolments',null)">View all</button>
-        </div>
-        <div class="card-body-0">
-          <table class="data-table">
-            <tbody id="dash-recent-body"><tr><td colspan="5" style="text-align:center;padding:28px;color:#9ca3af">No learners yet — create accounts via User Accounts</td></tr></tbody>
-          </table>
-        </div>
-      </div>
-
-      <!-- Quick actions -->
-      <div class="card">
-        <div class="card-hd"><h3>Quick Actions</h3></div>
-        <div class="card-body" style="display:flex;flex-direction:column;gap:8px">
-          <button class="at-btn at-btn-primary" style="width:100%;justify-content:flex-start;gap:10px" onclick="openModal('addUserModal')">➕ Add New Learner</button>
-          <button class="at-btn at-btn-outline" style="width:100%;justify-content:flex-start;gap:10px" onclick="showAdminPage('courses',null)">📚 Manage Courses</button>
-          <button class="at-btn at-btn-outline" style="width:100%;justify-content:flex-start;gap:10px" onclick="adminToast('Generating monthly report…')">📊 Generate Report</button>
-          <button class="at-btn at-btn-outline" style="width:100%;justify-content:flex-start;gap:10px" onclick="showAdminPage('certificates',null)">🏆 Issue Certificates</button>
-          <button class="at-btn at-btn-outline" style="width:100%;justify-content:flex-start;gap:10px" onclick="adminToast('Sending bulk SMS…')">📱 Send Bulk SMS</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Bottom row -->
-  <div class="three-col">
-    <div class="card">
-      <div class="card-hd"><h3>Top Courses</h3></div>
-      <div class="card-body-0">
-        <table class="data-table">
-          <tbody id="dash-recent-body"><tr><td colspan="5" style="text-align:center;padding:28px;color:#9ca3af">No learners yet — create accounts via User Accounts</td></tr></tbody>
-        </table>
-      </div>
-    </div>
-    <div class="card">
-      <div class="card-hd"><h3>Pending Actions</h3></div>
-      <div class="card-body" style="display:flex;flex-direction:column;gap:12px">
-        <div style="display:flex;align-items:center;gap:10px;padding:10px;background:var(--red-bg);border-radius:8px">
-          <span style="font-size:18px">💳</span>
-          <div style="flex:1"><div style="font-size:13px;font-weight:600;color:var(--red)">3 pending payments</div><div style="font-size:11.5px;color:var(--muted)">Awaiting M-Pesa confirmation</div></div>
-          <button class="tbl-btn tbl-btn-primary" onclick="showAdminPage('payments',null)">View</button>
-        </div>
-        <div style="display:flex;align-items:center;gap:10px;padding:10px;background:var(--amber-bg);border-radius:8px">
-          <span style="font-size:18px">📋</span>
-          <div style="flex:1"><div style="font-size:13px;font-weight:600;color:var(--amber)">12 enrolments to verify</div><div style="font-size:11.5px;color:var(--muted)">Group invoice submissions</div></div>
-          <button class="tbl-btn tbl-btn-primary" onclick="showAdminPage('enrolments',null)">View</button>
-        </div>
-        <div style="display:flex;align-items:center;gap:10px;padding:10px;background:var(--blue-bg);border-radius:8px">
-          <span style="font-size:18px">🏆</span>
-          <div style="flex:1"><div style="font-size:13px;font-weight:600;color:var(--blue)">7 certificates to issue</div><div style="font-size:11.5px;color:var(--muted)">Exams passed, cert pending</div></div>
-          <button class="tbl-btn tbl-btn-primary" onclick="showAdminPage('certificates',null)">Issue</button>
-        </div>
-      </div>
-    </div>
-    <div class="card">
-      <div class="card-hd"><h3>System Health</h3></div>
-      <div class="card-body" style="display:flex;flex-direction:column;gap:12px">
-        <div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px"><span>Platform uptime</span><strong style="color:var(--green2)">99.97%</strong></div><div class="mini-bar"><div class="mini-fill" style="width:99.97%;background:var(--green2)"></div></div></div>
-        <div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px"><span>Storage used</span><strong>4.2 GB / 20 GB</strong></div><div class="mini-bar"><div class="mini-fill" style="width:21%;background:var(--blue2)"></div></div></div>
-        <div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px"><span>Email delivery rate</span><strong>98.4%</strong></div><div class="mini-bar"><div class="mini-fill" style="width:98.4%;background:var(--gold)"></div></div></div>
-        <div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px"><span>SMS delivery rate</span><strong>96.1%</strong></div><div class="mini-bar"><div class="mini-fill" style="width:96.1%;background:var(--purple)"></div></div></div>
-      </div>
-    </div>
+  <div class="adm-sb-foot">
+    <button class="adm-sb-foot-btn" onclick="if(typeof goPublic==='function')goPublic('m1')">🌐 View Public Site</button>
+    <button class="adm-sb-foot-btn" onclick="if(typeof doLogout==='function')doLogout()">🚪 Sign Out</button>
   </div>
 </div>
 
-<!-- ═══════ ANALYTICS PAGE ═══════ -->
-<div class="admin-page" id="apage-analytics">
-  <div class="page-header">
-    <div class="ph-left"><h1>Analytics</h1><p>Platform performance and engagement metrics</p></div>
-    <div class="ph-actions">
-      <select class="form-input form-select" style="width:auto;padding:7px 32px 7px 12px" onchange="adminToast('Period: '+this.options[this.selectedIndex].text)">
-        <option>Last 30 days</option><option>Last 90 days</option><option>Last 12 months</option><option>All time</option>
-      </select>
-      <button class="at-btn at-btn-primary" onclick="adminToast('Exporting analytics PDF…')">⬇ Export PDF</button>
+<!-- MAIN AREA -->
+<div class="adm-main">
+  <!-- Top bar -->
+  <div class="adm-topbar">
+    <button style="background:none;border:none;font-size:18px;cursor:pointer;color:#6b7280;padding:2px 6px;border-radius:5px" onclick="document.getElementById('m7sb').classList.toggle('open')">☰</button>
+    <div class="adm-topbar-title" id="m7-page-title">Dashboard</div>
+    <div class="adm-topbar-right">
+      <input type="text" placeholder="🔍 Search..." id="m7-search" oninput="m7Search(this.value)"
+        style="padding:6px 12px;border:1.5px solid #e5e0d5;border-radius:7px;font-family:'DM Sans',sans-serif;font-size:13px;color:#0d1f3c;background:#f4f0e8;outline:none;width:200px"/>
+      <button class="btn-o" onclick="m7ExportUsers()">⬇ Export</button>
+      <button class="btn-p" onclick="m7OpenModal('m7-add-user')">+ Add Learner</button>
     </div>
   </div>
-  <div class="stat-row" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">
-    <div class="stat-card c-gold"><div class="sc-icon">👁</div><div class="sc-val">—</div><div class="sc-label">Page views</div><div class="sc-trend up">↑ +34%</div></div>
-    <div class="stat-card c-green"><div class="sc-icon">🎯</div><div class="sc-val">—</div><div class="sc-label">Conversion rate</div><div class="sc-trend up">↑ +5.2pp</div></div>
-    <div class="stat-card c-blue"><div class="sc-icon">⏱</div><div class="sc-val">—</div><div class="sc-label">Avg session</div><div class="sc-trend up">↑ +8 min</div></div>
-    <div class="stat-card c-purple"><div class="sc-icon">🔁</div><div class="sc-val">—</div><div class="sc-label">Course completion</div><div class="sc-trend up">↑ +3pp</div></div>
-    <div class="stat-card c-amber"><div class="sc-icon">📱</div><div class="sc-val">—</div><div class="sc-label">Mobile users</div><div class="sc-trend neutral">→ Stable</div></div>
-    <div class="stat-card c-red"><div class="sc-icon">🌍</div><div class="sc-val">—</div><div class="sc-label">Counties reached</div><div class="sc-trend up">↑ +2</div></div>
-  </div>
-  <div class="two-col">
-    <div class="card">
-      <div class="card-hd"><h3>Revenue by Course — June 2025</h3></div>
-      <div class="card-body">
-        <div style="display:flex;flex-direction:column;gap:10px">
-          <div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px;font-weight:600"><span>First Aid Level 1</span><span>KSh 131,840</span></div><div class="mini-bar" style="height:10px"><div class="mini-fill" style="width:0%"></div></div></div>
-          <div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px;font-weight:600"><span>MHFA</span><span>KSh 100,100</span></div><div class="mini-bar" style="height:10px"><div class="mini-fill" style="width:0%"></div></div></div>
-          <div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px;font-weight:600"><span>NGO Governance</span><span>KSh 83,160</span></div><div class="mini-bar" style="height:10px"><div class="mini-fill" style="width:0%"></div></div></div>
-          <div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px;font-weight:600"><span>Emergency Response</span><span>KSh 56,200</span></div><div class="mini-bar" style="height:10px"><div class="mini-fill" style="width:0%"></div></div></div>
-          <div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px;font-weight:600"><span>Safeguarding</span><span>KSh 40,600</span></div><div class="mini-bar" style="height:10px"><div class="mini-fill" style="width:0%"></div></div></div>
+
+  <!-- Scrollable body -->
+  <div class="adm-body">
+
+    <!-- ═══ DASHBOARD ═══ -->
+    <div class="adm-page active" id="m7pg-dashboard">
+      <div class="ph">
+        <div><h2 id="m7-greeting">Welcome 👋</h2><p id="m7-date"></p></div>
+        <div class="ph-r">
+          <button class="btn-o" onclick="m7InitDash()">↻ Refresh</button>
+          <button class="btn-p" onclick="m7OpenModal('m7-add-user')">+ Add Learner</button>
+        </div>
+      </div>
+      <div class="stat-row">
+        <div class="stat-card sc-gold"><div class="sc-icon">👥</div><div class="sc-val" id="m7d-learners">0</div><div class="sc-label">Total Learners</div></div>
+        <div class="stat-card sc-blue"><div class="sc-icon">📖</div><div class="sc-val" id="m7d-instructors">0</div><div class="sc-label">Instructors</div></div>
+        <div class="stat-card sc-green"><div class="sc-icon">💳</div><div class="sc-val" id="m7d-revenue">KSh 0</div><div class="sc-label">Total Revenue</div></div>
+        <div class="stat-card sc-red"><div class="sc-icon">⏳</div><div class="sc-val" id="m7d-pending">0</div><div class="sc-label">Pending Payments</div></div>
+        <div class="stat-card sc-purple"><div class="sc-icon">🏆</div><div class="sc-val" id="m7d-certs">0</div><div class="sc-label">Certificates</div></div>
+        <div class="stat-card sc-teal"><div class="sc-icon">📚</div><div class="sc-val" id="m7d-courses">0</div><div class="sc-label">Active Courses</div></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 260px;gap:14px">
+        <div class="card">
+          <div class="card-hd"><h3>Recent Learners</h3><button class="btn-o" style="font-size:11.5px;padding:5px 10px" onclick="m7Page('users',document.getElementById('m7nav-users'))">View all</button></div>
+          <div class="tbl-wrap"><table class="dtbl"><thead><tr><th>Name</th><th>Email</th><th>Course</th><th>County</th><th>Joined</th></tr></thead><tbody id="m7d-tbody"><tr><td colspan="5" style="text-align:center;padding:30px;color:#9ca3af">No learners yet</td></tr></tbody></table></div>
+        </div>
+        <div>
+          <div class="card" style="margin-bottom:12px">
+            <div class="card-hd"><h3>Quick Actions</h3></div>
+            <div class="card-body" style="padding:12px">
+              <button class="qa-btn" onclick="m7OpenModal('m7-add-user')">➕ Add Learner</button>
+              <button class="qa-btn" onclick="m7OpenModal('m7-add-instructor')">📖 Add Instructor</button>
+              <button class="qa-btn" onclick="m7Page('payments',document.getElementById('m7nav-payments'))">💳 Verify Payments</button>
+              <button class="qa-btn" onclick="m7OpenModal('m7-issue-cert')">🏆 Issue Certificate</button>
+              <button class="qa-btn" onclick="m7Page('courses',document.getElementById('m7nav-courses'))">📚 Manage Courses</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-hd"><h3>Pending Actions</h3></div>
+            <div class="card-body" id="m7d-pending-box" style="padding:12px">
+              <div style="text-align:center;color:#9ca3af;font-size:13px">All clear ✓</div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
-    <div style="display:flex;flex-direction:column;gap:14px">
+
+    <!-- ═══ LEARNERS ═══ -->
+    <div class="adm-page" id="m7pg-users">
+      <div class="ph">
+        <div><h2>👥 Learner Accounts</h2><p id="m7u-count">0 learners</p></div>
+        <div class="ph-r">
+          <button class="btn-o" onclick="m7ExportUsers()">⬇ Export CSV</button>
+          <button class="btn-p" onclick="m7OpenModal('m7-add-user')">+ Add Learner</button>
+        </div>
+      </div>
+      <div style="background:#dbeafe;border:1px solid #bfdbfe;border-radius:8px;padding:12px 14px;margin-bottom:14px;font-size:13px;color:#1e3a8a">
+        <strong>Note:</strong> Admin accounts cannot enrol in courses. Create a student account here for any person who needs to take a course.
+      </div>
       <div class="card">
-        <div class="card-hd"><h3>Learners by County</h3></div>
-        <div class="card-body-0">
-          <table class="data-table">
-            <tbody>
-              <tr><td>Nairobi</td><td style="text-align:right;font-weight:700">624</td><td style="width:80px"><div class="mini-bar"><div class="mini-fill" style="width:0%"></div></div></td></tr>
-              <tr><td>Kiambu</td><td style="text-align:right;font-weight:700">142</td><td><div class="mini-bar"><div class="mini-fill" style="width:0%"></div></div></td></tr>
-              <tr><td>Mombasa</td><td style="text-align:right;font-weight:700">118</td><td><div class="mini-bar"><div class="mini-fill" style="width:0%"></div></div></td></tr>
-              <tr><td>Nakuru</td><td style="text-align:right;font-weight:700">96</td><td><div class="mini-bar"><div class="mini-fill" style="width:0%"></div></div></td></tr>
-              <tr><td>Kisumu</td><td style="text-align:right;font-weight:700">74</td><td><div class="mini-bar"><div class="mini-fill" style="width:0%"></div></div></td></tr>
-              <tr><td>Other</td><td style="text-align:right;font-weight:700">150</td><td><div class="mini-bar"><div class="mini-fill" style="width:0%"></div></div></td></tr>
-            </tbody>
-          </table>
+        <div class="tbl-wrap"><table class="dtbl"><thead><tr><th>Learner</th><th>Email</th><th>Role</th><th>Course</th><th>County</th><th>Joined</th><th>Actions</th></tr></thead>
+          <tbody id="m7u-tbody"><tr><td colspan="7" style="text-align:center;padding:30px;color:#9ca3af">No accounts yet</td></tr></tbody>
+        </table></div>
+      </div>
+    </div>
+
+    <!-- ═══ INSTRUCTORS ═══ -->
+    <div class="adm-page" id="m7pg-instructors">
+      <div class="ph">
+        <div><h2>📖 Instructors</h2><p id="m7i-count">0 instructors</p></div>
+        <div class="ph-r"><button class="btn-p" onclick="m7OpenModal('m7-add-instructor')">+ Add Instructor</button></div>
+      </div>
+      <div class="card">
+        <div class="tbl-wrap"><table class="dtbl"><thead><tr><th>Instructor</th><th>Email</th><th>Specialisation</th><th>Course</th><th>Actions</th></tr></thead>
+          <tbody id="m7i-tbody"><tr><td colspan="5" style="text-align:center;padding:30px;color:#9ca3af">No instructors yet</td></tr></tbody>
+        </table></div>
+      </div>
+    </div>
+
+    <!-- ═══ PAYMENTS ═══ -->
+    <div class="adm-page" id="m7pg-payments">
+      <div class="ph">
+        <div><h2>💳 Payments</h2><p id="m7p-summary">Loading...</p></div>
+        <div class="ph-r">
+          <button class="btn-o" onclick="m7ExportPayments()">⬇ Export CSV</button>
+          <button class="btn-p" onclick="m7OpenModal('m7-record-pay')">+ Record Payment</button>
+        </div>
+      </div>
+      <div class="stat-row" style="grid-template-columns:repeat(4,1fr)">
+        <div class="stat-card sc-gold"><div class="sc-val" id="m7p-total">KSh 0</div><div class="sc-label">Total Collected</div></div>
+        <div class="stat-card sc-green"><div class="sc-val" id="m7p-verified">0</div><div class="sc-label">Verified</div></div>
+        <div class="stat-card sc-red"><div class="sc-val" id="m7p-pending">0</div><div class="sc-label">Pending</div></div>
+        <div class="stat-card sc-blue"><div class="sc-val" id="m7p-receipts">0</div><div class="sc-label">Receipts Issued</div></div>
+      </div>
+      <!-- Pending -->
+      <div class="card" style="border-left:4px solid #d97706;margin-bottom:14px">
+        <div class="card-hd" style="background:#fefce8"><h3>⏳ Pending Verification</h3><span class="chip chip-a" id="m7p-pend-chip">0</span></div>
+        <div class="tbl-wrap"><table class="dtbl"><thead><tr><th>Ref</th><th>Learner</th><th>Course</th><th>Amount</th><th>Method</th><th>Date</th><th>Actions</th></tr></thead>
+          <tbody id="m7p-pend-body"><tr><td colspan="7" style="text-align:center;padding:20px;color:#9ca3af">No pending payments ✓</td></tr></tbody>
+        </table></div>
+      </div>
+      <!-- All -->
+      <div class="card">
+        <div class="card-hd"><h3>All Payments</h3></div>
+        <div class="tbl-wrap"><table class="dtbl"><thead><tr><th>Ref</th><th>Learner</th><th>Course</th><th>Amount</th><th>Method</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody id="m7p-all-body"><tr><td colspan="8" style="text-align:center;padding:20px;color:#9ca3af">No payments recorded yet</td></tr></tbody>
+        </table></div>
+      </div>
+    </div>
+
+    <!-- ═══ CERTIFICATES ═══ -->
+    <div class="adm-page" id="m7pg-certificates">
+      <div class="ph">
+        <div><h2>🏆 Certificates</h2><p id="m7c-summary">Loading...</p></div>
+        <div class="ph-r">
+          <button class="btn-o" onclick="m7ExportCerts()">⬇ Export CSV</button>
+          <button class="btn-p" onclick="m7OpenModal('m7-issue-cert')">+ Issue Certificate</button>
         </div>
       </div>
       <div class="card">
-        <div class="card-hd"><h3>Pass Rate by Course</h3></div>
-        <div class="card-body" style="display:flex;flex-direction:column;gap:8px">
-          <div style="font-size:13px;display:flex;justify-content:space-between"><span>MHFA</span><strong style="color:var(--green2)">96%</strong></div>
-          <div style="font-size:13px;display:flex;justify-content:space-between"><span>NGO Governance</span><strong style="color:var(--green2)">95%</strong></div>
-          <div style="font-size:13px;display:flex;justify-content:space-between"><span>First Aid Level 1</span><strong style="color:var(--green2)">93%</strong></div>
-          <div style="font-size:13px;display:flex;justify-content:space-between"><span>Emergency Response</span><strong style="color:var(--blue2)">91%</strong></div>
-          <div style="font-size:13px;display:flex;justify-content:space-between"><span>Safeguarding</span><strong style="color:var(--blue2)">89%</strong></div>
-        </div>
+        <div class="tbl-wrap"><table class="dtbl"><thead><tr><th>Cert ID</th><th>Learner</th><th>Course</th><th>Score</th><th>Issued</th><th>Expiry</th><th>Actions</th></tr></thead>
+          <tbody id="m7c-tbody"><tr><td colspan="7" style="text-align:center;padding:30px;color:#9ca3af">No certificates issued yet</td></tr></tbody>
+        </table></div>
       </div>
     </div>
-  </div>
-</div>
 
-<!-- ═══════ LEARNERS PAGE ═══════ -->
-<div class="admin-page" id="apage-users">
-  <!-- Admin info banner -->
-  <div style="background:#fef3c7;border:1px solid #fde68a;border-radius:10px;padding:14px 18px;margin-bottom:18px;display:flex;align-items:flex-start;gap:12px">
-    <div style="font-size:20px;flex-shrink:0">ℹ️</div>
-    <div>
-      <div style="font-size:13.5px;font-weight:700;color:#92400e;margin-bottom:3px">Admin Account Restrictions</div>
-      <div style="font-size:13px;color:#78350f;line-height:1.6">
-        As an admin, you <strong>cannot enrol in courses or take exams</strong>. 
-        To access learner modules, create a <strong>Student account</strong> using the button below and log in with those credentials.
-        This keeps admin and learner activity separate.
+    <!-- ═══ COURSES ═══ -->
+    <div class="adm-page" id="m7pg-courses">
+      <div class="ph">
+        <div><h2>📚 Course Management</h2><p id="m7cr-summary">Loading...</p></div>
+        <div class="ph-r"><button class="btn-p" onclick="m7OpenModal('m7-add-course')">+ Add Course</button></div>
+      </div>
+      <div class="card">
+        <div class="tbl-wrap"><table class="dtbl"><thead><tr><th>Course</th><th>Category</th><th>Price</th><th>Duration</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody id="m7cr-tbody"><tr><td colspan="6" style="text-align:center;padding:30px;color:#9ca3af">Loading courses...</td></tr></tbody>
+        </table></div>
       </div>
     </div>
-  </div>
-  <div class="page-header">
-    <div class="ph-left"><h1>User Accounts</h1><p id="liveUsersCount">Loading…</p></div>
-    <div class="ph-actions">
-      <select class="form-input form-select" style="width:auto;padding:7px 32px 7px 12px" onchange="adminToast('Filter: '+this.options[this.selectedIndex].text)">
-        <option>All Learners</option><option>Active</option><option>Completed</option><option>Pending Payment</option><option>Inactive</option>
-      </select>
-      <button class="at-btn at-btn-outline" onclick="exportUsers()">⬇ Export CSV</button><button class="at-btn at-btn-primary" onclick="openModal('addUserModal')">➕ Create Account</button>
-    </div>
-  </div>
-  <div class="card">
-    <div class="card-hd">
-      <h3>All Learners</h3>
-      <div style="display:flex;gap:8px;align-items:center">
-        <div class="at-search" style="max-width:220px;margin:0"><span style="color:var(--muted)">🔍</span><input type="text" placeholder="Search…" oninput="filterTable('learnersTable',this.value)"/></div>
-      </div>
-    </div>
-    <div class="card-body-0" style="overflow-x:auto">
-      <table class="data-table" id="learnersTable">
-              <thead><tr>
-                <th><input type="checkbox" onchange="selectAll(this,'learnersTable')"/></th>
-                <th>Learner</th><th>Role</th><th>Course</th><th>County</th><th>Actions</th>
-              </tr></thead>
-              <tbody id="liveUsersBody">
-                <tr><td colspan="6" style="text-align:center;padding:24px;color:var(--muted);font-size:13.5px">
-                  Loading users… (add your first student below)
-                </td></tr>
-              </tbody>
-            </table>
-    </div>
-    <div class="card-body" style="padding-top:10px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
-      <span style="font-size:13px;color:var(--muted)">Showing 5 of 1,204 learners</span>
-      <div class="pagination">
-        <button class="pag-btn" disabled>←</button>
-        <button class="pag-btn active">1</button>
-        <button class="pag-btn" onclick="adminToast('Page 2')">2</button>
-        <button class="pag-btn" onclick="adminToast('Page 3')">3</button>
-        <button class="pag-btn">…</button>
-        <button class="pag-btn" onclick="adminToast('Page 241')">241</button>
-        <button class="pag-btn" onclick="adminToast('Next page')">→</button>
-      </div>
-    </div>
-  </div>
-</div>
 
-<!-- ═══════ COURSES PAGE ═══════ -->
-<div class="admin-page" id="apage-courses">
-  <div class="page-hd">
-    <div class="page-hd-left"><h2>📚 Course Management</h2><p id="crs-summary">6 active courses</p></div>
-    <div class="page-hd-right">
-      <button class="at-btn at-btn-primary" onclick="openModal('addCourseModal')">+ Add Course</button>
+    <!-- ═══ ANALYTICS ═══ -->
+    <div class="adm-page" id="m7pg-analytics">
+      <div class="ph"><div><h2>📊 Analytics</h2><p>Live platform data</p></div></div>
+      <div class="stat-row">
+        <div class="stat-card sc-gold"><div class="sc-val" id="m7an-l">0</div><div class="sc-label">Learners</div></div>
+        <div class="stat-card sc-green"><div class="sc-val" id="m7an-r">KSh 0</div><div class="sc-label">Revenue</div></div>
+        <div class="stat-card sc-blue"><div class="sc-val" id="m7an-c">0</div><div class="sc-label">Certificates</div></div>
+        <div class="stat-card sc-purple"><div class="sc-val" id="m7an-v">0</div><div class="sc-label">Verified Payments</div></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+        <div class="card"><div class="card-hd"><h3>Revenue by Course</h3></div><div class="card-body" id="m7an-rev-courses"><p style="color:#9ca3af;font-size:13px">No data yet</p></div></div>
+        <div class="card"><div class="card-hd"><h3>Learners by County</h3></div><div class="tbl-wrap"><table class="dtbl"><tbody id="m7an-county"></tbody></table></div></div>
+      </div>
     </div>
-  </div>
 
-  <div class="card">
-    <div class="card-hd">
-      <h3>All Courses</h3>
-      <div style="display:flex;gap:8px">
-        <input type="text" class="form-input" style="width:200px;padding:6px 12px;font-size:13px" placeholder="🔍 Search courses…" oninput="m7FilterCourses(this.value)"/>
-        <select class="form-input form-select" style="width:auto;padding:6px 28px 6px 10px;font-size:12.5px" id="crsStatusFilter" onchange="m7FilterCourses()">
-          <option value="all">All Status</option><option value="active">Active</option>
-          <option value="draft">Draft</option><option value="archived">Archived</option>
-        </select>
+    <!-- ═══ ENROLMENTS ═══ -->
+    <div class="adm-page" id="m7pg-enrolments">
+      <div class="ph"><div><h2>📋 Enrolments</h2><p id="m7en-count">Loading...</p></div>
+        <div class="ph-r"><button class="btn-o" onclick="m7ExportEnrolments()">⬇ Export CSV</button></div>
+      </div>
+      <div class="card">
+        <div class="tbl-wrap"><table class="dtbl"><thead><tr><th>Learner</th><th>Email</th><th>Course</th><th>County</th><th>Joined</th><th>Payment</th></tr></thead>
+          <tbody id="m7en-tbody"><tr><td colspan="6" style="text-align:center;padding:30px;color:#9ca3af">No enrolments yet</td></tr></tbody>
+        </table></div>
       </div>
     </div>
-    <div class="card-body-0 table-wrap">
-      <table class="data-table" id="crsTable">
-        <thead>
-          <tr><th>Course</th><th>Category</th><th>Price</th><th>Duration</th><th>Learners</th><th>Status</th><th>Actions</th></tr>
-        </thead>
-        <tbody id="crsTableBody"></tbody>
-      </table>
-    </div>
-  </div>
 
-  <!-- Add Course Modal -->
-  <div class="modal-overlay" id="addCourseModal" onclick="if(event.target===this)closeModal('addCourseModal')">
-    <div class="modal-box" style="max-width:580px">
-      <div class="modal-hd"><h3>➕ Add New Course</h3><button class="modal-close" onclick="closeModal('addCourseModal')">×</button></div>
-      <div class="form-group"><label>Course Title *</label><input type="text" id="ac-title" class="form-input" placeholder="e.g. Advanced First Aid Level 2"/></div>
-      <div class="form-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
-        <div class="form-group"><label>Category *</label>
-          <select id="ac-cat" class="form-input form-select">
-            <option>Health &amp; Safety</option><option>Mental Health</option><option>Governance</option>
-            <option>Humanitarian</option><option>Environment</option><option>Leadership</option><option>Other</option>
-          </select>
-        </div>
-        <div class="form-group"><label>Price (KSh) *</label><input type="number" id="ac-price" class="form-input" placeholder="3200"/></div>
+    <!-- ═══ LOGS ═══ -->
+    <div class="adm-page" id="m7pg-logs">
+      <div class="ph"><div><h2>🔍 Activity Logs</h2></div>
+        <div class="ph-r"><button class="btn-o" onclick="m7ClearLogs()">🗑 Clear Logs</button></div>
       </div>
-      <div class="form-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
-        <div class="form-group"><label>Duration</label><input type="text" id="ac-dur" class="form-input" placeholder="e.g. 40 hours · 5 days"/></div>
-        <div class="form-group"><label>Max Class Size</label><input type="number" id="ac-max" class="form-input" placeholder="20"/></div>
-      </div>
-      <div class="form-group"><label>Description</label><textarea id="ac-desc" class="form-input" rows="3" placeholder="Short course description…" style="resize:vertical"></textarea></div>
-      <div class="form-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
-        <div class="form-group"><label>Instructor</label><input type="text" id="ac-instr" class="form-input" placeholder="e.g. Dr. Diana Mutua"/></div>
-        <div class="form-group"><label>Status</label>
-          <select id="ac-status" class="form-input form-select">
-            <option value="active">Active (Published)</option>
-            <option value="draft">Draft</option>
-          </select>
-        </div>
-      </div>
-      <div class="modal-actions">
-        <button class="btn-save" onclick="m7AddCourse()" style="flex:1">Save Course</button>
-        <button class="btn-cancel" onclick="closeModal('addCourseModal')">Cancel</button>
-      </div>
+      <div class="card"><div class="card-body" id="m7log-body" style="min-height:200px"><p style="color:#9ca3af;text-align:center;padding:20px">No activity logged yet</p></div></div>
     </div>
-  </div>
 
-  <!-- Edit Course Modal -->
-  <div class="modal-overlay" id="editCourseModal" onclick="if(event.target===this)closeModal('editCourseModal')">
-    <div class="modal-box" style="max-width:580px">
-      <div class="modal-hd"><h3>✏️ Edit Course</h3><button class="modal-close" onclick="closeModal('editCourseModal')">×</button></div>
-      <input type="hidden" id="ec-idx"/>
-      <div class="form-group"><label>Course Title *</label><input type="text" id="ec-title" class="form-input"/></div>
-      <div class="form-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
-        <div class="form-group"><label>Category</label>
-          <select id="ec-cat" class="form-input form-select">
-            <option>Health &amp; Safety</option><option>Mental Health</option><option>Governance</option>
-            <option>Humanitarian</option><option>Environment</option><option>Leadership</option><option>Other</option>
-          </select>
-        </div>
-        <div class="form-group"><label>Price (KSh)</label><input type="number" id="ec-price" class="form-input"/></div>
-      </div>
-      <div class="form-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
-        <div class="form-group"><label>Duration</label><input type="text" id="ec-dur" class="form-input"/></div>
-        <div class="form-group"><label>Max Class Size</label><input type="number" id="ec-max" class="form-input"/></div>
-      </div>
-      <div class="form-group"><label>Description</label><textarea id="ec-desc" class="form-input" rows="3" style="resize:vertical"></textarea></div>
-      <div class="form-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
-        <div class="form-group"><label>Instructor</label><input type="text" id="ec-instr" class="form-input"/></div>
-        <div class="form-group"><label>Status</label>
-          <select id="ec-status" class="form-input form-select">
-            <option value="active">Active</option><option value="draft">Draft</option><option value="archived">Archived</option>
-          </select>
-        </div>
-      </div>
-      <div class="modal-actions">
-        <button class="btn-save" onclick="m7SaveCourse()" style="flex:1">Save Changes</button>
-        <button class="btn-cancel" onclick="closeModal('editCourseModal')">Cancel</button>
-      </div>
+    <!-- ═══ SETTINGS ═══ -->
+    <div class="adm-page" id="m7pg-settings">
+      <div class="ph"><div><h2>⚙️ Settings</h2></div></div>
+      <div class="card"><div class="card-body">
+        <div class="fg"><label>Admin Email</label><input class="fi" type="email" value="admin@cohi.or.ke" id="m7s-email"/></div>
+        <div class="fg"><label>Platform Name</label><input class="fi" type="text" value="Caritas of Hope Institute" id="m7s-name"/></div>
+        <div class="fg"><label>Change Password</label><input class="fi" type="password" placeholder="New password" id="m7s-pass"/></div>
+        <button class="btn-p" onclick="m7SaveSettings()">Save Settings</button>
+      </div></div>
     </div>
-  </div>
-id="apage-instructors">
-  <div class="page-hd">
-    <div class="page-hd-left"><h2>📖 Instructors</h2><p id="instr-summary">Loading…</p></div>
-    <div class="page-hd-right">
-      <button class="at-btn at-btn-primary" onclick="openModal('addInstructorModal')">+ Add Instructor</button>
-    </div>
-  </div>
 
-  <div class="card">
-    <div class="card-body-0 table-wrap">
-      <table class="data-table" id="instrTable">
-        <thead><tr><th>Instructor</th><th>Specialisation</th><th>Courses</th><th>Email</th><th>Status</th><th>Actions</th></tr></thead>
-        <tbody id="instrTableBody"><tr><td colspan="6" style="text-align:center;padding:28px;color:#9ca3af">No instructors found</td></tr></tbody>
-      </table>
-    </div>
-  </div>
+  </div><!-- /adm-body -->
+</div><!-- /adm-main -->
+</div><!-- /adm-shell -->
 
-  <!-- Add Instructor Modal — creates a real login account -->
-  <div class="modal-overlay" id="addInstructorModal" onclick="if(event.target===this)closeModal('addInstructorModal')">
-    <div class="modal-box" style="max-width:540px">
-      <div class="modal-hd"><h3>📖 Add Instructor</h3><button class="modal-close" onclick="closeModal('addInstructorModal')">×</button></div>
-      <div style="background:#dbeafe;border-radius:8px;padding:11px 14px;font-size:13px;color:#1e3a8a;margin-bottom:16px;line-height:1.6">
-        This creates a <strong>login account</strong> for the instructor. They can then access the Learning Engine to manage course content.
-      </div>
-      <div class="form-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
-        <div class="form-group"><label>First Name *</label><input type="text" id="ai-fname" class="form-input" placeholder="e.g. Diana"/></div>
-        <div class="form-group"><label>Last Name *</label><input type="text" id="ai-lname" class="form-input" placeholder="e.g. Mutua"/></div>
-      </div>
-      <div class="form-group"><label>Email (login email) *</label><input type="email" id="ai-email" class="form-input" placeholder="instructor@example.com"/></div>
-      <div class="form-group"><label>Temporary Password *</label><input type="text" id="ai-pass" class="form-input" placeholder="They should change this after first login"/></div>
-      <div class="form-group"><label>Specialisation *</label><input type="text" id="ai-spec" class="form-input" placeholder="e.g. Emergency Medicine · Nairobi Hospital"/></div>
-      <div class="form-group"><label>Assigned Course</label>
-        <select id="ai-course" class="form-input form-select">
-          <option value="">— Assign a course —</option>
-          <option>Occupational First Aid Level 1</option>
-          <option>Mental Health First Aid (MHFA)</option>
-          <option>NGO Board Governance Essentials</option>
-          <option>Safeguarding &amp; Child Rights</option>
-          <option>Emergency Response &amp; Disaster Mgmt</option>
-          <option>Climate Action &amp; Sustainability</option>
-        </select>
-      </div>
-      <div class="form-group"><label>Phone</label><input type="tel" id="ai-phone" class="form-input" placeholder="+254 7XX XXX XXX"/></div>
-      <div class="modal-actions">
-        <button class="btn-save" onclick="m7AddInstructor()" style="flex:1">Create Instructor Account</button>
-        <button class="btn-cancel" onclick="closeModal('addInstructorModal')">Cancel</button>
-      </div>
-    </div>
-  </div>
-id="apage-payments">
-  <div class="page-hd">
-    <div class="page-hd-left">
-      <h2>💳 Payments</h2>
-      <p id="pay-summary">Loading payment data…</p>
-    </div>
-    <div class="page-hd-right">
-      <button class="at-btn at-btn-outline" onclick="m7ExportPayments()">⬇ Export CSV</button>
-      <button class="at-btn at-btn-primary" onclick="openModal('recordPayModal')">+ Record Manual Payment</button>
-    </div>
-  </div>
+<!-- ════════════════ MODALS ════════════════ -->
+<!-- All modals are INSIDE panel-m7 to avoid z-index and positioning issues -->
 
-  <!-- Stat strip -->
-  <div class="stat-row" style="grid-template-columns:repeat(4,1fr);margin-bottom:18px">
-    <div class="stat-card sc-gold"><div class="sc-icon">💰</div><div class="sc-val" id="pay-total">KSh 0</div><div class="sc-label">Total Collected</div></div>
-    <div class="stat-card sc-green"><div class="sc-icon">✅</div><div class="sc-val" id="pay-verified">0</div><div class="sc-label">Verified</div></div>
-    <div class="stat-card sc-red"><div class="sc-icon">⏳</div><div class="sc-val" id="pay-pending">0</div><div class="sc-label">Pending Verification</div></div>
-    <div class="stat-card sc-blue"><div class="sc-icon">📄</div><div class="sc-val" id="pay-receipts">0</div><div class="sc-label">Receipts Issued</div></div>
-  </div>
-
-  <!-- Pending verification (priority) -->
-  <div class="card" style="border-left:4px solid #d97706">
-    <div class="card-hd" style="background:#fefce8">
-      <h3>⏳ Pending Verification</h3>
-      <span class="chip chip-amber" id="pay-pending-chip">0 pending</span>
+<!-- ADD LEARNER MODAL -->
+<div id="m7-add-user" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);align-items:center;justify-content:center;padding:20px">
+  <div style="background:#fff;border-radius:14px;padding:28px;max-width:540px;width:100%;max-height:90vh;overflow-y:auto;position:relative">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <h3 style="font-family:'DM Serif Display',serif;font-size:20px;color:#0d1f3c">➕ Create Account</h3>
+      <button onclick="m7CloseModal('m7-add-user')" style="background:#f4f0e8;border:none;border-radius:7px;width:30px;height:30px;font-size:18px;cursor:pointer;color:#6b7280">×</button>
     </div>
-    <div class="card-body-0 table-wrap">
-      <table class="data-table" id="payPendingTable">
-        <thead><tr><th>Ref</th><th>Learner</th><th>Course</th><th>Amount</th><th>Method</th><th>Date</th><th>Actions</th></tr></thead>
-        <tbody id="payPendingBody"><tr><td colspan="7" style="text-align:center;padding:28px;color:#9ca3af">No pending payments</td></tr></tbody>
-      </table>
+    <div style="background:#dbeafe;border-radius:7px;padding:10px 13px;font-size:12.5px;color:#1e3a8a;margin-bottom:14px">Create <strong>Student</strong> or <strong>Instructor</strong> accounts. Admins cannot enrol in courses — create a student account for learner access.</div>
+    <div class="fg-row">
+      <div class="fg"><label>First Name *</label><input class="fi" id="nu-fname" type="text" placeholder="e.g. Amina"/></div>
+      <div class="fg"><label>Last Name *</label><input class="fi" id="nu-lname" type="text" placeholder="e.g. Kamau"/></div>
     </div>
-  </div>
-
-  <!-- All payments -->
-  <div class="card">
-    <div class="card-hd">
-      <h3>All Payments</h3>
-      <div style="display:flex;gap:8px;align-items:center">
-        <select class="form-input form-select" style="width:auto;padding:6px 28px 6px 10px;font-size:12.5px" id="payFilter" onchange="m7RenderPayments()">
-          <option value="all">All Status</option>
-          <option value="verified">Verified</option>
-          <option value="pending">Pending</option>
-          <option value="rejected">Rejected</option>
-        </select>
+    <div class="fg"><label>Email Address *</label><input class="fi" id="nu-email" type="email" placeholder="learner@example.com"/></div>
+    <div class="fg-row">
+      <div class="fg"><label>Role *</label>
+        <select class="fi" id="nu-role"><option value="student">🎓 Student</option><option value="instructor">📖 Instructor</option></select>
       </div>
+      <div class="fg"><label>Temporary Password *</label><input class="fi" id="nu-pass" type="text" placeholder="Set a password"/></div>
     </div>
-    <div class="card-body-0 table-wrap">
-      <table class="data-table" id="payAllTable">
-        <thead><tr><th>Ref</th><th>Learner</th><th>Course</th><th>Amount</th><th>Method</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead>
-        <tbody id="payAllBody"><tr><td colspan="8" style="text-align:center;padding:28px;color:#9ca3af">No payments yet</td></tr></tbody>
-      </table>
-    </div>
-  </div>
-
-  <!-- Record manual payment modal -->
-  <div class="modal-overlay" id="recordPayModal" onclick="if(event.target===this)closeModal('recordPayModal')">
-    <div class="modal-box">
-      <div class="modal-hd"><h3>Record Manual Payment</h3><button class="modal-close" onclick="closeModal('recordPayModal')">×</button></div>
-      <div class="form-group"><label>Learner Email *</label><input type="email" id="rp-email" class="form-input" placeholder="student@example.com"/></div>
-      <div class="form-group"><label>Course *</label>
-        <select id="rp-course" class="form-input form-select">
-          <option value="">— Select course —</option>
-          <option>Occupational First Aid Level 1 — KSh 3,200</option>
-          <option>Mental Health First Aid (MHFA) — KSh 3,500</option>
-          <option>NGO Board Governance Essentials — KSh 4,200</option>
-          <option>Safeguarding &amp; Child Rights — KSh 2,800</option>
-          <option>Emergency Response &amp; Disaster Mgmt — KSh 3,800</option>
-          <option>Climate Action &amp; Sustainability — KSh 2,500</option>
-        </select>
-      </div>
-      <div class="form-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
-        <div class="form-group"><label>Amount (KSh) *</label><input type="number" id="rp-amount" class="form-input" placeholder="3200"/></div>
-        <div class="form-group"><label>Payment Method *</label>
-          <select id="rp-method" class="form-input form-select">
-            <option>M-Pesa</option><option>Bank Transfer</option><option>Cash</option><option>Card</option><option>LPO/Invoice</option>
-          </select>
-        </div>
-      </div>
-      <div class="form-group"><label>M-Pesa / Reference Code</label><input type="text" id="rp-ref" class="form-input" placeholder="e.g. QHX23ABCD1"/></div>
-      <div class="modal-actions">
-        <button class="btn-save" onclick="m7RecordPayment()" style="flex:1">Record &amp; Verify</button>
-        <button class="btn-cancel" onclick="closeModal('recordPayModal')">Cancel</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Receipt modal -->
-  <div class="modal-overlay" id="receiptModal" onclick="if(event.target===this)closeModal('receiptModal')">
-    <div class="modal-box" style="max-width:580px">
-      <div class="modal-hd"><h3>🧾 Payment Receipt</h3><button class="modal-close" onclick="closeModal('receiptModal')">×</button></div>
-      <div id="receiptContent" style="background:#f9f7f4;border-radius:10px;padding:24px;font-family:'DM Sans',sans-serif"></div>
-      <div class="modal-actions" style="margin-top:16px">
-        <button class="btn-save" onclick="m7PrintReceipt()" style="flex:1">🖨 Print Receipt</button>
-        <button class="btn-cancel" onclick="closeModal('receiptModal')">Close</button>
-      </div>
-    </div>
-  </div>
-id="apage-certificates">
-  <div class="page-hd">
-    <div class="page-hd-left"><h2>🏆 Certificates</h2><p id="cert-summary">Loading…</p></div>
-    <div class="page-hd-right">
-      <button class="at-btn at-btn-outline" onclick="m7ExportCerts()">⬇ Export CSV</button>
-      <button class="at-btn at-btn-primary" onclick="openModal('issueCertModal')">+ Issue Certificate</button>
-    </div>
-  </div>
-
-  <!-- Pending -->
-  <div class="card" style="border-left:4px solid #d97706;margin-bottom:16px">
-    <div class="card-hd" style="background:#fefce8"><h3>⏳ Pending Issuance</h3><span class="chip chip-amber" id="cert-pending-chip">0 pending</span></div>
-    <div class="card-body-0 table-wrap">
-      <table class="data-table">
-        <thead><tr><th>Learner</th><th>Course</th><th>Score</th><th>Date</th><th>Actions</th></tr></thead>
-        <tbody id="certPendingBody"><tr><td colspan="5" style="text-align:center;padding:24px;color:#9ca3af">No pending certificates</td></tr></tbody>
-      </table>
-    </div>
-  </div>
-
-  <!-- Issued -->
-  <div class="card">
-    <div class="card-hd"><h3>✅ Issued Certificates</h3><span class="chip chip-green" id="cert-issued-chip">0 issued</span></div>
-    <div class="card-body-0 table-wrap">
-      <table class="data-table">
-        <thead><tr><th>Certificate ID</th><th>Learner</th><th>Course</th><th>Score</th><th>Issued</th><th>Expiry</th><th>Actions</th></tr></thead>
-        <tbody id="certIssuedBody"><tr><td colspan="7" style="text-align:center;padding:24px;color:#9ca3af">No certificates issued yet</td></tr></tbody>
-      </table>
-    </div>
-  </div>
-
-  <!-- Issue Certificate Modal -->
-  <div class="modal-overlay" id="issueCertModal" onclick="if(event.target===this)closeModal('issueCertModal')">
-    <div class="modal-box" style="max-width:520px">
-      <div class="modal-hd"><h3>🏆 Issue Certificate</h3><button class="modal-close" onclick="closeModal('issueCertModal')">×</button></div>
-      <div class="form-group"><label>Learner Email *</label><input type="email" id="ic-email" class="form-input" placeholder="student@example.com"/></div>
-      <div class="form-group"><label>Course *</label>
-        <select id="ic-course" class="form-input form-select">
-          <option value="">— Select course —</option>
-          <option>Occupational First Aid Level 1</option>
-          <option>Mental Health First Aid (MHFA)</option>
-          <option>NGO Board Governance Essentials</option>
-          <option>Safeguarding &amp; Child Rights</option>
-          <option>Emergency Response &amp; Disaster Mgmt</option>
-          <option>Climate Action &amp; Sustainability</option>
-        </select>
-      </div>
-      <div class="form-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
-        <div class="form-group"><label>Exam Score (%)</label><input type="number" id="ic-score" class="form-input" min="0" max="100" placeholder="e.g. 87"/></div>
-        <div class="form-group"><label>Issue Date</label><input type="date" id="ic-date" class="form-input"/></div>
-      </div>
-      <div class="form-group"><label>Instructor Name</label><input type="text" id="ic-instr" class="form-input" placeholder="e.g. Dr. Diana Mutua"/></div>
-      <div class="modal-actions">
-        <button class="btn-save" onclick="m7IssueCert()" style="flex:1">Issue Certificate</button>
-        <button class="btn-cancel" onclick="closeModal('issueCertModal')">Cancel</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- View Certificate Modal -->
-  <div class="modal-overlay" id="viewCertModal" onclick="if(event.target===this)closeModal('viewCertModal')">
-    <div class="modal-box" style="max-width:600px">
-      <div class="modal-hd"><h3>🏆 Certificate Preview</h3><button class="modal-close" onclick="closeModal('viewCertModal')">×</button></div>
-      <div id="certPreviewContent" style="background:#faf9f4;border-radius:10px;padding:24px;font-family:'DM Serif Display',serif"></div>
-      <div class="modal-actions">
-        <button class="btn-save" onclick="m7PrintCert()" style="flex:1">🖨 Print / Download</button>
-        <button class="btn-cancel" onclick="closeModal('viewCertModal')">Close</button>
-      </div>
-    </div>
-  </div>
-id="apage-exams">
-  <div class="page-header">
-    <div class="ph-left"><h1>Exams & Results</h1><p>— overall pass rate · 0 attempts total</p></div>
-    <div class="ph-actions">
-      <button class="at-btn at-btn-primary" onclick="openModal('addExamModal')">+ Add Question</button>
-    </div>
-  </div>
-  <div class="two-col">
-    <div class="card">
-      <div class="card-hd"><h3>Recent Exam Attempts</h3></div>
-      <div class="card-body-0" style="overflow-x:auto">
-        <table class="data-table">
-          <thead><tr><th>Learner</th><th>Exam</th><th>Score</th><th>Result</th><th>Date</th><th>Attempt</th></tr></thead>
-          <tbody><tr><td colspan="6" style="text-align:center;padding:28px;color:#9ca3af">No exam results yet.</td></tr></tbody>
-        </table>
-      </div>
-    </div>
-    <div class="card">
-      <div class="card-hd"><h3>Question Bank</h3><span style="font-size:12px;color:var(--muted)">60 questions · First Aid L1</span></div>
-      <div class="card-body" style="display:flex;flex-direction:column;gap:10px">
-        <div style="display:flex;justify-content:space-between;font-size:13.5px;padding:10px;background:var(--bg);border-radius:8px"><span><b>CPR</b> — 12 questions</span><button class="tbl-btn tbl-btn-outline" onclick="adminToast('Editing CPR questions…')">Edit</button></div>
-        <div style="display:flex;justify-content:space-between;font-size:13.5px;padding:10px;background:var(--bg);border-radius:8px"><span><b>Primary Survey</b> — 10 questions</span><button class="tbl-btn tbl-btn-outline" onclick="adminToast('Editing Primary Survey questions…')">Edit</button></div>
-        <div style="display:flex;justify-content:space-between;font-size:13.5px;padding:10px;background:var(--bg);border-radius:8px"><span><b>Bleeding Control</b> — 8 questions</span><button class="tbl-btn tbl-btn-outline" onclick="adminToast('Editing Bleeding Control questions…')">Edit</button></div>
-        <div style="display:flex;justify-content:space-between;font-size:13.5px;padding:10px;background:var(--bg);border-radius:8px"><span><b>Medical Emergencies</b> — 14 questions</span><button class="tbl-btn tbl-btn-outline" onclick="adminToast('Editing Medical Emergencies questions…')">Edit</button></div>
-        <div style="display:flex;justify-content:space-between;font-size:13.5px;padding:10px;background:var(--bg);border-radius:8px"><span><b>Legal Framework</b> — 8 questions</span><button class="tbl-btn tbl-btn-outline" onclick="adminToast('Editing Legal Framework questions…')">Edit</button></div>
-        <button class="at-btn at-btn-primary" style="width:100%;margin-top:4px" onclick="openModal('addExamModal')">+ Add New Question</button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- ═══════ ENROLMENTS PAGE ═══════ -->
-<div class="admin-page" id="apage-enrolments">
-  <div class="page-header">
-    <div class="ph-left"><h1>Enrolments</h1><p>0 pending verification</p></div>
-    <div class="ph-actions">
-      <button class="at-btn at-btn-primary" onclick="adminToast('Approving all pending enrolments…')">Approve All Pending</button>
-    </div>
-  </div>
-  <div class="card">
-    <div class="card-body-0" style="overflow-x:auto">
-      <table class="data-table">
-        <thead><tr><th>Learner</th><th>Course</th><th>Type</th><th>Intake</th><th>Payment</th><th>Status</th><th>Actions</th></tr></thead>
-        <tbody><tr><td colspan="7" style="text-align:center;padding:28px;color:#9ca3af">No enrolments yet. Students who register via the Enrol page will appear here.</td></tr></tbody>
-      </table>
-    </div>
-  </div>
-</div>
-
-<!-- ═══════ LOGS PAGE ═══════ -->
-<div class="admin-page" id="apage-logs">
-  <div class="page-header">
-    <div class="ph-left"><h1>Activity Logs</h1><p>System and user activity audit trail</p></div>
-    <div class="ph-actions">
-      <select class="form-input form-select" style="width:auto;padding:7px 32px 7px 12px" onchange="adminToast('Filter: '+this.options[this.selectedIndex].text)">
-        <option>All Events</option><option>Logins</option><option>Payments</option><option>Enrolments</option><option>Exam attempts</option><option>Certificates</option>
+    <div class="fg"><label>Course</label>
+      <select class="fi" id="nu-course">
+        <option value="">— Assign a course (optional) —</option>
+        <option>Occupational First Aid Level 1</option><option>Mental Health First Aid (MHFA)</option>
+        <option>NGO Board Governance Essentials</option><option>Safeguarding &amp; Child Rights</option>
+        <option>Emergency Response &amp; Disaster Mgmt</option><option>Climate Action &amp; Sustainability</option>
       </select>
     </div>
+    <div class="fg-row">
+      <div class="fg"><label>Phone</label><input class="fi" id="nu-phone" type="tel" placeholder="+254 7XX XXX XXX"/></div>
+      <div class="fg"><label>County</label>
+        <select class="fi" id="nu-county">
+          <option value="">— Select —</option>
+          <option>Nairobi</option><option>Kiambu</option><option>Mombasa</option><option>Nakuru</option>
+          <option>Kisumu</option><option>Machakos</option><option>Kajiado</option><option>Nyeri</option><option>Other</option>
+        </select>
+      </div>
+    </div>
+    <div class="fg"><label>Organisation <small style="font-weight:400">(optional)</small></label><input class="fi" id="nu-org" type="text" placeholder="e.g. Kenya Red Cross"/></div>
+    <div id="nu-err" style="display:none;background:#fee2e2;border-radius:7px;padding:9px 13px;font-size:13px;color:#991b1b;margin-bottom:10px"></div>
+    <div style="display:flex;gap:10px">
+      <button onclick="m7DoAddUser()" style="flex:1;padding:11px;background:#15803d;color:#fff;border:none;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;cursor:pointer">Create Account</button>
+      <button onclick="m7CloseModal('m7-add-user')" style="padding:11px 20px;background:#fff;color:#6b7280;border:1.5px solid #e5e0d5;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:14px;cursor:pointer">Cancel</button>
+    </div>
   </div>
-  <div class="card">
-    <div class="card-body-0" style="padding:0 18px">
-      <div style="text-align:center;padding:40px;color:#9ca3af">No activity logs yet. Actions will appear here.</div>
-    
+</div>
+
+<!-- ADD INSTRUCTOR MODAL -->
+<div id="m7-add-instructor" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);align-items:center;justify-content:center;padding:20px">
+  <div style="background:#fff;border-radius:14px;padding:28px;max-width:520px;width:100%;max-height:90vh;overflow-y:auto">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <h3 style="font-family:'DM Serif Display',serif;font-size:20px;color:#0d1f3c">📖 Add Instructor</h3>
+      <button onclick="m7CloseModal('m7-add-instructor')" style="background:#f4f0e8;border:none;border-radius:7px;width:30px;height:30px;font-size:18px;cursor:pointer;color:#6b7280">×</button>
+    </div>
+    <div style="background:#dbeafe;border-radius:7px;padding:10px 13px;font-size:12.5px;color:#1e3a8a;margin-bottom:14px">Creates a <strong>login account</strong> for the instructor with access to the Learning Engine.</div>
+    <div class="fg-row">
+      <div class="fg"><label>First Name *</label><input class="fi" id="ai-fname" type="text" placeholder="e.g. Diana"/></div>
+      <div class="fg"><label>Last Name *</label><input class="fi" id="ai-lname" type="text" placeholder="e.g. Mutua"/></div>
+    </div>
+    <div class="fg"><label>Email (login) *</label><input class="fi" id="ai-email" type="email" placeholder="instructor@example.com"/></div>
+    <div class="fg"><label>Temporary Password *</label><input class="fi" id="ai-pass" type="text" placeholder="They should change after first login"/></div>
+    <div class="fg"><label>Specialisation *</label><input class="fi" id="ai-spec" type="text" placeholder="e.g. Emergency Medicine · Nairobi Hospital"/></div>
+    <div class="fg"><label>Assigned Course</label>
+      <select class="fi" id="ai-course">
+        <option value="">— Assign a course —</option>
+        <option>Occupational First Aid Level 1</option><option>Mental Health First Aid (MHFA)</option>
+        <option>NGO Board Governance Essentials</option><option>Safeguarding &amp; Child Rights</option>
+        <option>Emergency Response &amp; Disaster Mgmt</option><option>Climate Action &amp; Sustainability</option>
+      </select>
+    </div>
+    <div class="fg"><label>Phone</label><input class="fi" id="ai-phone" type="tel" placeholder="+254 7XX XXX XXX"/></div>
+    <div id="ai-err" style="display:none;background:#fee2e2;border-radius:7px;padding:9px 13px;font-size:13px;color:#991b1b;margin-bottom:10px"></div>
+    <div style="display:flex;gap:10px">
+      <button onclick="m7DoAddInstructor()" style="flex:1;padding:11px;background:#0d1f3c;color:#fff;border:none;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;cursor:pointer">Create Instructor Account</button>
+      <button onclick="m7CloseModal('m7-add-instructor')" style="padding:11px 20px;background:#fff;color:#6b7280;border:1.5px solid #e5e0d5;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:14px;cursor:pointer">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- RECORD PAYMENT MODAL -->
+<div id="m7-record-pay" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);align-items:center;justify-content:center;padding:20px">
+  <div style="background:#fff;border-radius:14px;padding:28px;max-width:480px;width:100%;max-height:90vh;overflow-y:auto">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <h3 style="font-family:'DM Serif Display',serif;font-size:20px;color:#0d1f3c">💳 Record Payment</h3>
+      <button onclick="m7CloseModal('m7-record-pay')" style="background:#f4f0e8;border:none;border-radius:7px;width:30px;height:30px;font-size:18px;cursor:pointer;color:#6b7280">×</button>
+    </div>
+    <div class="fg"><label>Learner Email *</label><input class="fi" id="rp-email" type="email" placeholder="student@example.com"/></div>
+    <div class="fg"><label>Course *</label>
+      <select class="fi" id="rp-course">
+        <option value="">— Select course —</option>
+        <option>Occupational First Aid Level 1 — KSh 3,200</option>
+        <option>Mental Health First Aid (MHFA) — KSh 3,500</option>
+        <option>NGO Board Governance Essentials — KSh 4,200</option>
+        <option>Safeguarding &amp; Child Rights — KSh 2,800</option>
+        <option>Emergency Response &amp; Disaster Mgmt — KSh 3,800</option>
+        <option>Climate Action &amp; Sustainability — KSh 2,500</option>
+      </select>
+    </div>
+    <div class="fg-row">
+      <div class="fg"><label>Amount (KSh) *</label><input class="fi" id="rp-amount" type="number" placeholder="3200"/></div>
+      <div class="fg"><label>Method</label>
+        <select class="fi" id="rp-method"><option>M-Pesa</option><option>Bank Transfer</option><option>Cash</option><option>Card</option><option>LPO/Invoice</option></select>
+      </div>
+    </div>
+    <div class="fg"><label>M-Pesa / Reference Code</label><input class="fi" id="rp-ref" type="text" placeholder="e.g. QHX23ABCD1"/></div>
+    <div style="display:flex;gap:10px">
+      <button onclick="m7DoRecordPay()" style="flex:1;padding:11px;background:#15803d;color:#fff;border:none;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;cursor:pointer">Record &amp; Verify</button>
+      <button onclick="m7CloseModal('m7-record-pay')" style="padding:11px 20px;background:#fff;color:#6b7280;border:1.5px solid #e5e0d5;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:14px;cursor:pointer">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ISSUE CERTIFICATE MODAL -->
+<div id="m7-issue-cert" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);align-items:center;justify-content:center;padding:20px">
+  <div style="background:#fff;border-radius:14px;padding:28px;max-width:480px;width:100%;max-height:90vh;overflow-y:auto">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <h3 style="font-family:'DM Serif Display',serif;font-size:20px;color:#0d1f3c">🏆 Issue Certificate</h3>
+      <button onclick="m7CloseModal('m7-issue-cert')" style="background:#f4f0e8;border:none;border-radius:7px;width:30px;height:30px;font-size:18px;cursor:pointer;color:#6b7280">×</button>
+    </div>
+    <div class="fg"><label>Learner Email *</label><input class="fi" id="ic-email" type="email" placeholder="student@example.com"/></div>
+    <div class="fg"><label>Course *</label>
+      <select class="fi" id="ic-course">
+        <option value="">— Select course —</option>
+        <option>Occupational First Aid Level 1</option><option>Mental Health First Aid (MHFA)</option>
+        <option>NGO Board Governance Essentials</option><option>Safeguarding &amp; Child Rights</option>
+        <option>Emergency Response &amp; Disaster Mgmt</option><option>Climate Action &amp; Sustainability</option>
+      </select>
+    </div>
+    <div class="fg-row">
+      <div class="fg"><label>Exam Score (%)</label><input class="fi" id="ic-score" type="number" min="0" max="100" placeholder="e.g. 87"/></div>
+      <div class="fg"><label>Issue Date</label><input class="fi" id="ic-date" type="date"/></div>
+    </div>
+    <div class="fg"><label>Instructor Name</label><input class="fi" id="ic-instr" type="text" placeholder="e.g. Dr. Diana Mutua"/></div>
+    <div style="display:flex;gap:10px">
+      <button onclick="m7DoIssueCert()" style="flex:1;padding:11px;background:#c8921a;color:#0d1f3c;border:none;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;cursor:pointer">Issue Certificate</button>
+      <button onclick="m7CloseModal('m7-issue-cert')" style="padding:11px 20px;background:#fff;color:#6b7280;border:1.5px solid #e5e0d5;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:14px;cursor:pointer">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD COURSE MODAL -->
+<div id="m7-add-course" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);align-items:center;justify-content:center;padding:20px">
+  <div style="background:#fff;border-radius:14px;padding:28px;max-width:540px;width:100%;max-height:90vh;overflow-y:auto">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <h3 style="font-family:'DM Serif Display',serif;font-size:20px;color:#0d1f3c">📚 Add Course</h3>
+      <button onclick="m7CloseModal('m7-add-course')" style="background:#f4f0e8;border:none;border-radius:7px;width:30px;height:30px;font-size:18px;cursor:pointer;color:#6b7280">×</button>
+    </div>
+    <div class="fg"><label>Course Title *</label><input class="fi" id="ac-title" type="text" placeholder="e.g. Advanced First Aid Level 2"/></div>
+    <div class="fg-row">
+      <div class="fg"><label>Category</label><select class="fi" id="ac-cat"><option>Health &amp; Safety</option><option>Mental Health</option><option>Governance</option><option>Humanitarian</option><option>Environment</option><option>Leadership</option></select></div>
+      <div class="fg"><label>Price (KSh)</label><input class="fi" id="ac-price" type="number" placeholder="3200"/></div>
+    </div>
+    <div class="fg-row">
+      <div class="fg"><label>Duration</label><input class="fi" id="ac-dur" type="text" placeholder="40 hrs · 5 days"/></div>
+      <div class="fg"><label>Max Class</label><input class="fi" id="ac-max" type="number" placeholder="20"/></div>
+    </div>
+    <div class="fg"><label>Instructor</label><input class="fi" id="ac-instr" type="text" placeholder="e.g. Dr. Diana Mutua"/></div>
+    <div class="fg"><label>Status</label><select class="fi" id="ac-status"><option value="active">Active</option><option value="draft">Draft</option></select></div>
+    <div style="display:flex;gap:10px">
+      <button onclick="m7DoAddCourse()" style="flex:1;padding:11px;background:#0d1f3c;color:#fff;border:none;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;cursor:pointer">Save Course</button>
+      <button onclick="m7CloseModal('m7-add-course')" style="padding:11px 20px;background:#fff;color:#6b7280;border:1.5px solid #e5e0d5;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:14px;cursor:pointer">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- RECEIPT MODAL -->
+<div id="m7-receipt" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);align-items:center;justify-content:center;padding:20px">
+  <div style="background:#fff;border-radius:14px;padding:28px;max-width:560px;width:100%;max-height:90vh;overflow-y:auto">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+      <h3 style="font-family:'DM Serif Display',serif;font-size:20px;color:#0d1f3c">🧾 Payment Receipt</h3>
+      <button onclick="m7CloseModal('m7-receipt')" style="background:#f4f0e8;border:none;border-radius:7px;width:30px;height:30px;font-size:18px;cursor:pointer;color:#6b7280">×</button>
+    </div>
+    <div id="m7-receipt-content" style="background:#faf9f4;border-radius:10px;padding:20px"></div>
+    <div style="display:flex;gap:10px;margin-top:14px">
+      <button onclick="window.print()" style="flex:1;padding:11px;background:#0d1f3c;color:#fff;border:none;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;cursor:pointer">🖨 Print</button>
+      <button onclick="m7CloseModal('m7-receipt')" style="padding:11px 20px;background:#fff;color:#6b7280;border:1.5px solid #e5e0d5;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:14px;cursor:pointer">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- EDIT USER MODAL -->
+<div id="m7-edit-user" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);align-items:center;justify-content:center;padding:20px">
+  <div style="background:#fff;border-radius:14px;padding:28px;max-width:480px;width:100%;max-height:90vh;overflow-y:auto">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <h3 style="font-family:'DM Serif Display',serif;font-size:20px;color:#0d1f3c">✏️ Edit User</h3>
+      <button onclick="m7CloseModal('m7-edit-user')" style="background:#f4f0e8;border:none;border-radius:7px;width:30px;height:30px;font-size:18px;cursor:pointer;color:#6b7280">×</button>
+    </div>
+    <input type="hidden" id="eu-email"/>
+    <div class="fg"><label>Full Name *</label><input class="fi" id="eu-name" type="text"/></div>
+    <div class="fg-row">
+      <div class="fg"><label>Role</label><select class="fi" id="eu-role"><option value="student">Student</option><option value="instructor">Instructor</option></select></div>
+      <div class="fg"><label>New Password</label><input class="fi" id="eu-pass" type="text" placeholder="Leave blank to keep"/></div>
+    </div>
+    <div class="fg"><label>Course</label>
+      <select class="fi" id="eu-course">
+        <option value="">— No course —</option>
+        <option>Occupational First Aid Level 1</option><option>Mental Health First Aid (MHFA)</option>
+        <option>NGO Board Governance Essentials</option><option>Safeguarding &amp; Child Rights</option>
+        <option>Emergency Response &amp; Disaster Mgmt</option><option>Climate Action &amp; Sustainability</option>
+      </select>
+    </div>
+    <div class="fg"><label>County</label>
+      <select class="fi" id="eu-county"><option value="">—</option><option>Nairobi</option><option>Kiambu</option><option>Mombasa</option><option>Nakuru</option><option>Kisumu</option><option>Other</option></select>
+    </div>
+    <div style="display:flex;gap:10px">
+      <button onclick="m7DoEditUser()" style="flex:1;padding:11px;background:#0d1f3c;color:#fff;border:none;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;cursor:pointer">Save Changes</button>
+      <button onclick="m7CloseModal('m7-edit-user')" style="padding:11px 20px;background:#fff;color:#6b7280;border:1.5px solid #e5e0d5;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:14px;cursor:pointer">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ════════════════════════════════════════════════════════
+   ADMIN PANEL SCRIPTS — All self-contained inside panel-m7
+════════════════════════════════════════════════════════ */
+
+/* ── MODAL ── */
+function m7OpenModal(id) {
+  var el = document.getElementById(id);
+  if (!el) return;
+  el.style.display = 'flex';
+}
+function m7CloseModal(id) {
+  var el = document.getElementById(id);
+  if (!el) return;
+  el.style.display = 'none';
+}
+/* Close on backdrop click for all m7 modals */
+document.addEventListener('click', function(e) {
+  ['m7-add-user','m7-add-instructor','m7-record-pay','m7-issue-cert',
+   'm7-add-course','m7-receipt','m7-edit-user'].forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el && e.target === el) el.style.display = 'none';
+  });
+});
+
+/* ── TOAST ── */
+function m7Toast(msg, isErr) {
+  var t = document.getElementById('m7toast');
+  if (!t) { if (typeof showShellToast === 'function') showShellToast(msg); return; }
+  t.textContent = (isErr ? '✗ ' : '✓ ') + msg;
+  t.style.background = isErr ? '#991b1b' : '#0d1f3c';
+  t.style.transform = 'translateX(-50%) translateY(0)';
+  clearTimeout(t._tid);
+  t._tid = setTimeout(function() { t.style.transform = 'translateX(-50%) translateY(100px)'; }, 2800);
+}
+
+/* ── PAGE ROUTING ── */
+var m7CurrentPage = 'dashboard';
+function m7Page(page, btn) {
+  document.querySelectorAll('#panel-m7 .adm-page').forEach(function(p) { p.classList.remove('active'); });
+  document.querySelectorAll('#panel-m7 .adm-btn').forEach(function(b) { b.classList.remove('active'); });
+  var pg = document.getElementById('m7pg-' + page);
+  if (pg) pg.classList.add('active');
+  if (btn) btn.classList.add('active');
+  var titles = {dashboard:'Dashboard',users:'Learners',instructors:'Instructors',
+    payments:'Payments',certificates:'Certificates',courses:'Courses',
+    analytics:'Analytics',enrolments:'Enrolments',logs:'Activity Logs',settings:'Settings'};
+  var tt = document.getElementById('m7-page-title');
+  if (tt) tt.textContent = titles[page] || page;
+  m7CurrentPage = page;
+  // Auto-render
+  var renders = {dashboard:m7InitDash, users:m7RenderUsers, instructors:m7RenderInstructors,
+    payments:m7RenderPayments, certificates:m7RenderCerts, courses:m7RenderCourses,
+    analytics:m7RenderAnalytics, enrolments:m7RenderEnrolments, logs:m7RenderLogs};
+  if (renders[page]) setTimeout(renders[page], 30);
+  // Also call old showAdminPage for compatibility
+  if (typeof showAdminPage === 'function') {
+    try { showAdminPage(page, btn); } catch(e) {}
+  }
+}
+
+/* ── DATA HELPERS ── */
+function m7GetUsers()    { try { return JSON.parse(localStorage.getItem('cohi_users') || 'null') || {'admin@cohi.or.ke':{pass:'Admin2025!',role:'admin',name:'Allan Ndata Wangechi',initials:'AN'}}; } catch(e) { return {}; } }
+function m7SaveUsers(u)  { try { localStorage.setItem('cohi_users', JSON.stringify(u)); } catch(e) {} }
+function m7GetPays()     { try { return JSON.parse(localStorage.getItem('cohi_payments') || '[]'); } catch(e) { return []; } }
+function m7SavePays(p)   { try { localStorage.setItem('cohi_payments', JSON.stringify(p)); } catch(e) {} }
+function m7GetCerts()    { try { return JSON.parse(localStorage.getItem('cohi_certs') || '[]'); } catch(e) { return []; } }
+function m7SaveCerts(c)  { try { localStorage.setItem('cohi_certs', JSON.stringify(c)); } catch(e) {} }
+function m7GetCourses()  {
+  try {
+    var stored = localStorage.getItem('cohi_courses');
+    if (stored) return JSON.parse(stored);
+  } catch(e) {}
+  return [
+    {id:'fa1',title:'Occupational First Aid Level 1',cat:'Health & Safety',price:3200,dur:'40 hrs',status:'active',instructor:'Dr. Diana Mutua'},
+    {id:'mhfa',title:'Mental Health First Aid (MHFA)',cat:'Mental Health',price:3500,dur:'40 hrs',status:'active',instructor:'Rebecca Otieno'},
+    {id:'ngo',title:'NGO Board Governance Essentials',cat:'Governance',price:4200,dur:'16 hrs',status:'active',instructor:'Allan Ndata Wangechi'},
+    {id:'safe',title:'Safeguarding & Child Rights',cat:'Humanitarian',price:2800,dur:'24 hrs',status:'active',instructor:'Sarah Kamau'},
+    {id:'emr',title:'Emergency Response & Disaster Mgmt',cat:'Humanitarian',price:3800,dur:'32 hrs',status:'active',instructor:'Patrick Mwangi'},
+    {id:'clim',title:'Climate Action & Sustainability',cat:'Environment',price:2500,dur:'20 hrs',status:'active',instructor:'James Kariuki'}
+  ];
+}
+function m7SaveCourses(c){ try { localStorage.setItem('cohi_courses', JSON.stringify(c)); } catch(e) {} }
+function m7MakeRef()     { return 'COHI-' + new Date().getFullYear() + '-' + Math.random().toString(36).substr(2,6).toUpperCase(); }
+
+/* ── DASHBOARD ── */
+function m7InitDash() {
+  var users  = m7GetUsers();
+  var pays   = m7GetPays();
+  var certs  = m7GetCerts();
+  var courses= m7GetCourses();
+  var uArr   = Object.values(users);
+  var learners    = uArr.filter(function(u){return u.role==='student';}).length;
+  var instructors = uArr.filter(function(u){return u.role==='instructor';}).length;
+  var revenue     = pays.filter(function(p){return p.status==='verified';}).reduce(function(a,p){return a+(p.amount||0);},0);
+  var pending     = pays.filter(function(p){return p.status==='pending';}).length;
+  var certsN      = certs.filter(function(c){return c.status==='issued';}).length;
+  var activeCrs   = courses.filter(function(c){return c.status==='active';}).length;
+  function sv(id,v){var e=document.getElementById(id);if(e)e.textContent=v;}
+  var hr=new Date().getHours(), greet=hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
+  var admin=users['admin@cohi.or.ke'], first=admin?admin.name.split(' ')[0]:'';
+  sv('m7-greeting', greet+(first?', '+first:'')+' \uD83D\uDC4B');
+  sv('m7-date', new Date().toLocaleDateString('en-KE',{weekday:'long',year:'numeric',month:'long',day:'numeric'}));
+  sv('m7d-learners',learners); sv('m7d-instructors',instructors);
+  sv('m7d-revenue','KSh '+revenue.toLocaleString()); sv('m7d-pending',pending);
+  sv('m7d-certs',certsN); sv('m7d-courses',activeCrs);
+  // Recent learners table
+  var tb=document.getElementById('m7d-tbody');
+  if(tb){
+    var students=Object.entries(users).filter(function(e){return e[1].role==='student';}).sort(function(a,b){return(b[1].createdAt||'')>(a[1].createdAt||'')?1:-1;}).slice(0,5);
+    tb.innerHTML=students.length?students.map(function(e){
+      var em=e[0],u=e[1],jd=u.createdAt?new Date(u.createdAt).toLocaleDateString('en-KE',{day:'numeric',month:'short'}):'-';
+      return '<tr><td style="font-weight:600">'+u.name+'</td><td style="font-size:12px;color:#6b7280">'+em+'</td><td style="font-size:12.5px">'+(u.course||'-')+'</td><td style="font-size:12px;color:#6b7280">'+(u.county||'-')+'</td><td style="font-size:12px;color:#6b7280">'+jd+'</td></tr>';
+    }).join(''):'<tr><td colspan="5" style="text-align:center;padding:24px;color:#9ca3af">No learner accounts yet. Click <strong>+ Add Learner</strong>.</td></tr>';
+  }
+  // Pending actions
+  var pb=document.getElementById('m7d-pending-box');
+  if(pb){
+    var acts=[];
+    if(pending>0) acts.push('<div class="pend-card" style="background:#fee2e2"><span>💳</span><div style="flex:1"><strong style="color:#991b1b;font-size:13px">'+pending+' pending payment'+(pending!==1?'s':'')+'</strong><div style="font-size:11.5px;color:#6b7280">Awaiting verification</div></div><button class="btn-r" onclick="m7Page(\'payments\',document.getElementById(\'m7nav-payments\'))">View</button></div>');
+    var pc=certs.filter(function(c){return c.status==='pending';}).length;
+    if(pc>0) acts.push('<div class="pend-card" style="background:#dbeafe"><span>🏆</span><div style="flex:1"><strong style="color:#1e3a8a;font-size:13px">'+pc+' cert'+(pc!==1?'s':'')+' to issue</strong></div><button class="btn-g" onclick="m7Page(\'certificates\',document.getElementById(\'m7nav-certificates\'))">Issue</button></div>');
+    pb.innerHTML=acts.length?acts.join(''):'<div style="text-align:center;color:#9ca3af;font-size:13px;padding:8px">All clear ✓</div>';
+  }
+}
+
+/* ── LEARNERS ── */
+function m7RenderUsers() {
+  var users=m7GetUsers();
+  var students=Object.entries(users).filter(function(e){return e[1].role!=='admin';});
+  var el=document.getElementById('m7u-count'); if(el) el.textContent=students.length+' account'+(students.length!==1?'s':'');
+  var tb=document.getElementById('m7u-tbody'); if(!tb) return;
+  var roleCol={'student':'#1B6B4A','instructor':'#1B4F8A','admin':'#7C3D20'};
+  tb.innerHTML=students.length?students.map(function(entry){
+    var email=entry[0],u=entry[1];
+    var initials=(u.name||email).split(' ').map(function(w){return w[0];}).join('').slice(0,2).toUpperCase();
+    var bg=roleCol[u.role]||'#475569';
+    var roleChip=u.role==='student'?'chip-g':u.role==='instructor'?'chip-b':'chip-p';
+    return '<tr><td><div class="cell-av"><div class="av" style="background:'+bg+'">'+initials+'</div><div><div class="cell-name">'+u.name+'</div></div></div></td>'
+      +'<td style="font-size:12px;color:#6b7280">'+email+'</td>'
+      +'<td><span class="chip '+roleChip+'">'+u.role+'</span></td>'
+      +'<td style="font-size:12.5px">'+(u.course||'-')+'</td>'
+      +'<td style="font-size:12px;color:#6b7280">'+(u.county||'-')+'</td>'
+      +'<td style="font-size:12px;color:#6b7280">'+(u.createdAt?new Date(u.createdAt).toLocaleDateString('en-KE',{day:'numeric',month:'short',year:'numeric'}):'-')+'</td>'
+      +'<td><div class="acts"><button class="btn-g" data-e="'+email+'" onclick="m7EditUser(this.dataset.e)">Edit</button><button class="btn-r" data-e="'+email+'" onclick="m7DeleteUser(this.dataset.e)">Del</button></div></td></tr>';
+  }).join(''):'<tr><td colspan="7" style="text-align:center;padding:30px;color:#9ca3af">No accounts yet. Add a learner using the button above.</td></tr>';
+}
+
+function m7DoAddUser() {
+  var fname=(document.getElementById('nu-fname')||{value:''}).value.trim();
+  var lname=(document.getElementById('nu-lname')||{value:''}).value.trim();
+  var email=(document.getElementById('nu-email')||{value:''}).value.trim().toLowerCase();
+  var pass =(document.getElementById('nu-pass') ||{value:''}).value;
+  var role =(document.getElementById('nu-role') ||{value:'student'}).value;
+  var course=(document.getElementById('nu-course')||{value:''}).value;
+  var county=(document.getElementById('nu-county')||{value:''}).value;
+  var org  =(document.getElementById('nu-org')  ||{value:''}).value.trim();
+  var name =fname+(lname?' '+lname:'');
+  var errEl=document.getElementById('nu-err');
+  function showErr(msg){if(errEl){errEl.style.display='block';errEl.textContent=msg;}else m7Toast(msg,true);}
+  if(!name){showErr('Please enter a first name.');return;}
+  if(!email){showErr('Please enter an email address.');return;}
+  if(!/^[^@]+@[^@]+\.[^@]+$/.test(email)){showErr('Invalid email address.');return;}
+  if(!pass){showErr('Please set a temporary password.');return;}
+  var users=m7GetUsers();
+  if(users[email]){showErr('An account with this email already exists.');return;}
+  var initials=name.split(' ').map(function(w){return w[0];}).join('').toUpperCase().slice(0,2);
+  users[email]={pass:pass,role:role,name:name,initials:initials,course:course,county:county,org:org,createdAt:new Date().toISOString(),status:'active'};
+  m7SaveUsers(users);
+  // Clear form
+  ['nu-fname','nu-lname','nu-email','nu-pass','nu-org'].forEach(function(id){var e=document.getElementById(id);if(e)e.value='';});
+  ['nu-role','nu-course','nu-county'].forEach(function(id){var e=document.getElementById(id);if(e)e.selectedIndex=0;});
+  if(errEl)errEl.style.display='none';
+  m7CloseModal('m7-add-user');
+  m7Toast('Account created for '+name+' ('+role+')');
+  m7Log('New '+role+' account: '+name+' ('+email+')');
+  m7RenderUsers();
+  m7InitDash();
+}
+
+function m7EditUser(email) {
+  var users=m7GetUsers(); var u=users[email]; if(!u) return;
+  var sv=function(id,v){var e=document.getElementById(id);if(e)e.value=v;};
+  document.getElementById('eu-email').value=email;
+  sv('eu-name',u.name||''); sv('eu-role',u.role||'student');
+  sv('eu-course',u.course||''); sv('eu-county',u.county||''); sv('eu-pass','');
+  m7OpenModal('m7-edit-user');
+}
+function m7DoEditUser() {
+  var email=document.getElementById('eu-email').value;
+  var name =(document.getElementById('eu-name') ||{value:''}).value.trim();
+  var role =(document.getElementById('eu-role') ||{value:'student'}).value;
+  var course=(document.getElementById('eu-course')||{value:''}).value;
+  var county=(document.getElementById('eu-county')||{value:''}).value;
+  var pass =(document.getElementById('eu-pass') ||{value:''}).value;
+  if(!name){m7Toast('Name is required',true);return;}
+  var users=m7GetUsers();
+  if(!users[email]){m7Toast('User not found',true);return;}
+  users[email].name=name; users[email].role=role; users[email].course=course; users[email].county=county;
+  if(pass) users[email].pass=pass;
+  m7SaveUsers(users);
+  m7CloseModal('m7-edit-user');
+  m7Toast('Account updated for '+name);
+  m7RenderUsers();
+}
+function m7DeleteUser(email) {
+  if(!confirm('Delete account for '+email+'? This cannot be undone.')) return;
+  var users=m7GetUsers(); delete users[email]; m7SaveUsers(users);
+  m7Toast('Account deleted'); m7RenderUsers(); m7InitDash();
+}
+
+/* ── INSTRUCTORS ── */
+function m7RenderInstructors() {
+  var users=m7GetUsers();
+  var instrs=Object.entries(users).filter(function(e){return e[1].role==='instructor';});
+  var el=document.getElementById('m7i-count'); if(el) el.textContent=instrs.length+' instructor'+(instrs.length!==1?'s':'');
+  var tb=document.getElementById('m7i-tbody'); if(!tb) return;
+  tb.innerHTML=instrs.length?instrs.map(function(entry){
+    var email=entry[0],u=entry[1];
+    var initials=(u.name||email).split(' ').map(function(w){return w[0];}).join('').slice(0,2).toUpperCase();
+    return '<tr><td><div class="cell-av"><div class="av" style="background:#1B4F8A">'+initials+'</div><div><div class="cell-name">'+u.name+'</div></div></div></td>'
+      +'<td style="font-size:12px;color:#6b7280">'+email+'</td>'
+      +'<td style="font-size:12.5px">'+(u.specialisation||u.spec||'-')+'</td>'
+      +'<td style="font-size:12.5px">'+(u.course||'-')+'</td>'
+      +'<td><div class="acts"><button class="btn-g" data-e="'+email+'" onclick="m7EditUser(this.dataset.e)">Edit</button><button class="btn-r" data-e="'+email+'" onclick="m7DeleteUser(this.dataset.e)">Del</button></div></td></tr>';
+  }).join(''):'<tr><td colspan="5" style="text-align:center;padding:30px;color:#9ca3af">No instructors yet. Use <strong>+ Add Instructor</strong>.</td></tr>';
+}
+function m7DoAddInstructor() {
+  var fname=(document.getElementById('ai-fname')||{value:''}).value.trim();
+  var lname=(document.getElementById('ai-lname')||{value:''}).value.trim();
+  var email=(document.getElementById('ai-email')||{value:''}).value.trim().toLowerCase();
+  var pass =(document.getElementById('ai-pass') ||{value:''}).value;
+  var spec =(document.getElementById('ai-spec') ||{value:''}).value.trim();
+  var course=(document.getElementById('ai-course')||{value:''}).value;
+  var phone=(document.getElementById('ai-phone')||{value:''}).value.trim();
+  var name=fname+(lname?' '+lname:'');
+  var errEl=document.getElementById('ai-err');
+  function showErr(msg){if(errEl){errEl.style.display='block';errEl.textContent=msg;}else m7Toast(msg,true);}
+  if(!name){showErr('Please enter a name.');return;}
+  if(!email){showErr('Please enter an email.');return;}
+  if(!/^[^@]+@[^@]+\.[^@]+$/.test(email)){showErr('Invalid email.');return;}
+  if(!pass){showErr('Please set a password.');return;}
+  var users=m7GetUsers();
+  if(users[email]){showErr('Account already exists for this email.');return;}
+  var initials=name.split(' ').map(function(w){return w[0];}).join('').toUpperCase().slice(0,2);
+  users[email]={pass:pass,role:'instructor',name:name,initials:initials,specialisation:spec,course:course,phone:phone,createdAt:new Date().toISOString(),status:'active'};
+  m7SaveUsers(users);
+  ['ai-fname','ai-lname','ai-email','ai-pass','ai-spec','ai-phone'].forEach(function(id){var e=document.getElementById(id);if(e)e.value='';});
+  var ac=document.getElementById('ai-course');if(ac)ac.selectedIndex=0;
+  if(errEl)errEl.style.display='none';
+  m7CloseModal('m7-add-instructor');
+  m7Toast('Instructor account created for '+name);
+  m7Log('New instructor: '+name+' ('+email+')');
+  m7RenderInstructors(); m7InitDash();
+}
+
+/* ── PAYMENTS ── */
+function m7RenderPayments() {
+  var pays=m7GetPays();
+  var verified=pays.filter(function(p){return p.status==='verified';});
+  var pending=pays.filter(function(p){return p.status==='pending';});
+  var revenue=verified.reduce(function(a,p){return a+(p.amount||0);},0);
+  function sv(id,v){var e=document.getElementById(id);if(e)e.textContent=v;}
+  sv('m7p-total','KSh '+revenue.toLocaleString()); sv('m7p-verified',verified.length);
+  sv('m7p-pending',pending.length); sv('m7p-receipts',verified.length);
+  sv('m7p-summary',pending.length+' pending · KSh '+revenue.toLocaleString()+' collected');
+  sv('m7p-pend-chip',pending.length+' pending');
+  var pb=document.getElementById('m7p-pend-body');
+  if(pb) pb.innerHTML=pending.length?pending.map(function(p){
+    return '<tr><td style="font-family:monospace;font-size:11px">'+p.ref+'</td><td>'+(p.learnerName||p.learnerEmail)+'</td><td>'+p.course+'</td><td style="font-weight:700;color:#15803d">KSh '+p.amount.toLocaleString()+'</td><td>'+p.method+'</td><td>'+p.date+'</td>'
+      +'<td><div class="acts"><button class="btn-g" data-r="'+p.ref+'" onclick="m7DoVerify(this.dataset.r)">Verify</button><button class="btn-r" data-r="'+p.ref+'" onclick="m7DoReject(this.dataset.r)">Reject</button><button class="btn-o" style="font-size:11px;padding:5px 9px" data-r="'+p.ref+'" onclick="m7ShowReceipt(this.dataset.r)">Receipt</button></div></td></tr>';
+  }).join(''):'<tr><td colspan="7" style="text-align:center;padding:16px;color:#9ca3af">No pending payments ✓</td></tr>';
+  var ab=document.getElementById('m7p-all-body');
+  if(ab) ab.innerHTML=pays.length?pays.map(function(p){
+    var chip=p.status==='verified'?'chip-g':p.status==='pending'?'chip-a':'chip-r';
+    return '<tr><td style="font-family:monospace;font-size:11px">'+p.ref+'</td><td>'+(p.learnerName||p.learnerEmail)+'</td><td>'+p.course+'</td><td style="font-weight:700">KSh '+p.amount.toLocaleString()+'</td><td>'+p.method+'</td><td>'+p.date+'</td>'
+      +'<td><span class="chip '+chip+'">'+p.status+'</span></td>'
+      +'<td><button class="btn-o" style="font-size:11px;padding:5px 9px" data-r="'+p.ref+'" onclick="m7ShowReceipt(this.dataset.r)">Receipt</button></td></tr>';
+  }).join(''):'<tr><td colspan="8" style="text-align:center;padding:16px;color:#9ca3af">No payments yet</td></tr>';
+}
+function m7DoVerify(ref) {
+  var pays=m7GetPays(); var p=pays.find(function(x){return x.ref===ref;}); if(!p) return;
+  p.status='verified'; p.receipt='RCP-'+ref; p.verifiedAt=new Date().toISOString();
+  m7SavePays(pays); m7Toast('Payment '+ref+' verified. Receipt generated.'); m7RenderPayments(); m7InitDash();
+}
+function m7DoReject(ref) {
+  if(!confirm('Reject payment '+ref+'?')) return;
+  var pays=m7GetPays(); var p=pays.find(function(x){return x.ref===ref;}); if(!p) return;
+  p.status='rejected'; m7SavePays(pays); m7Toast('Payment rejected.',true); m7RenderPayments();
+}
+function m7ShowReceipt(ref) {
+  var pays=m7GetPays(); var p=pays.find(function(x){return x.ref===ref;}); if(!p){m7Toast('Not found',true);return;}
+  var el=document.getElementById('m7-receipt-content'); if(!el) return;
+  el.innerHTML='<div style="text-align:center;margin-bottom:16px"><div style="font-family:\'DM Serif Display\',serif;font-size:18px;color:#0d1f3c">Caritas of Hope Institute</div><div style="font-size:11px;color:#6b7280">Professional Training · Nairobi, Kenya</div><div style="margin:10px auto;width:40px;height:2px;background:#c8921a"></div><div style="font-size:15px;font-weight:700;color:#0d1f3c">PAYMENT RECEIPT</div></div>'
+    +'<table style="width:100%;font-size:13.5px;border-collapse:collapse">'
+    +'<tr><td style="padding:6px 0;color:#6b7280;width:40%">Receipt No.</td><td style="font-weight:700;font-family:monospace">'+(p.receipt||p.ref)+'</td></tr>'
+    +'<tr><td style="padding:6px 0;color:#6b7280">Learner</td><td style="font-weight:600">'+(p.learnerName||p.learnerEmail)+'</td></tr>'
+    +'<tr><td style="padding:6px 0;color:#6b7280">Email</td><td>'+p.learnerEmail+'</td></tr>'
+    +'<tr><td style="padding:6px 0;color:#6b7280">Course</td><td>'+p.course+'</td></tr>'
+    +'<tr><td style="padding:6px 0;color:#6b7280">Amount</td><td style="font-weight:700;font-size:16px;color:#15803d">KSh '+p.amount.toLocaleString()+'</td></tr>'
+    +'<tr><td style="padding:6px 0;color:#6b7280">Method</td><td>'+p.method+'</td></tr>'
+    +'<tr><td style="padding:6px 0;color:#6b7280">Date</td><td>'+p.date+'</td></tr>'
+    +'<tr><td style="padding:6px 0;color:#6b7280">Status</td><td><span class="chip '+(p.status==='verified'?'chip-g':'chip-a')+'">'+p.status+'</span></td></tr>'
+    +'</table><div style="margin-top:14px;padding-top:12px;border-top:1px dashed #e5e0d5;font-size:11px;color:#9ca3af;text-align:center">Official receipt — Caritas of Hope Institute · info@cohi.or.ke</div>';
+  m7OpenModal('m7-receipt');
+}
+function m7DoRecordPay() {
+  var email =(document.getElementById('rp-email') ||{value:''}).value.trim().toLowerCase();
+  var course=(document.getElementById('rp-course')||{value:''}).value;
+  var amount=parseInt((document.getElementById('rp-amount')||{value:'0'}).value)||0;
+  var method=(document.getElementById('rp-method')||{value:'M-Pesa'}).value;
+  var ref   =(document.getElementById('rp-ref')   ||{value:''}).value.trim();
+  if(!email||!course||!amount){m7Toast('Fill in all required fields',true);return;}
+  var users=m7GetUsers(); var u=users[email];
+  var pays=m7GetPays();
+  pays.push({ref:ref||m7MakeRef(),learnerEmail:email,learnerName:u?u.name:email,course:course.split(' — ')[0],amount:amount,method:method,date:new Date().toLocaleDateString('en-KE'),status:'verified',receipt:'RCP-'+m7MakeRef(),verifiedAt:new Date().toISOString()});
+  m7SavePays(pays);
+  ['rp-email','rp-amount','rp-ref'].forEach(function(id){var e=document.getElementById(id);if(e)e.value='';});
+  m7CloseModal('m7-record-pay'); m7Toast('Payment recorded and verified'); m7RenderPayments(); m7InitDash();
+}
+function m7ExportPayments() {
+  var pays=m7GetPays(); if(!pays.length){m7Toast('No payments to export',true);return;}
+  var csv='Ref,Learner,Email,Course,Amount,Method,Date,Status\n';
+  pays.forEach(function(p){csv+=[p.ref,p.learnerName,p.learnerEmail,p.course,p.amount,p.method,p.date,p.status].join(',')+'\n';});
+  var a=document.createElement('a');a.href='data:text/csv,'+encodeURIComponent(csv);a.download='cohi-payments.csv';a.click();
+}
+
+/* ── CERTIFICATES ── */
+function m7RenderCerts() {
+  var certs=m7GetCerts();
+  var issued=certs.filter(function(c){return c.status==='issued';});
+  var el=document.getElementById('m7c-summary'); if(el) el.textContent=issued.length+' issued';
+  var tb=document.getElementById('m7c-tbody'); if(!tb) return;
+  tb.innerHTML=issued.length?issued.map(function(c){
+    return '<tr><td style="font-family:monospace;font-size:11px">'+c.certId+'</td><td style="font-weight:600">'+c.learnerName+'</td><td>'+c.course+'</td><td style="color:#15803d;font-weight:700">'+c.score+'%</td><td>'+c.issuedDate+'</td><td>'+c.expiryDate+'</td>'
+      +'<td><button class="btn-o" style="font-size:11px;padding:5px 9px" data-id="'+c.certId+'" onclick="m7PreviewCert(this.dataset.id)">View</button></td></tr>';
+  }).join(''):'<tr><td colspan="7" style="text-align:center;padding:30px;color:#9ca3af">No certificates issued yet</td></tr>';
+}
+function m7DoIssueCert() {
+  var email =(document.getElementById('ic-email') ||{value:''}).value.trim().toLowerCase();
+  var course=(document.getElementById('ic-course')||{value:''}).value;
+  var score =parseInt((document.getElementById('ic-score')||{value:'0'}).value)||0;
+  var date  =(document.getElementById('ic-date')  ||{value:''}).value;
+  var instr =(document.getElementById('ic-instr') ||{value:'COHI Instructor'}).value.trim();
+  if(!email||!course||!score){m7Toast('Fill in all required fields',true);return;}
+  var users=m7GetUsers(); var u=users[email];
+  var today=date?new Date(date):new Date(); var exp=new Date(today); exp.setFullYear(exp.getFullYear()+3);
+  var fmt=function(d){return d.toLocaleDateString('en-KE',{day:'numeric',month:'long',year:'numeric'});};
+  var cert={certId:'COHI-CERT-'+new Date().getFullYear()+'-'+Math.random().toString(36).substr(2,5).toUpperCase(),learnerEmail:email,learnerName:u?u.name:email,course:course,score:score,instructor:instr,date:fmt(today),issuedDate:fmt(today),expiryDate:fmt(exp),status:'issued'};
+  var certs=m7GetCerts(); certs.push(cert); m7SaveCerts(certs);
+  ['ic-email','ic-score','ic-date','ic-instr'].forEach(function(id){var e=document.getElementById(id);if(e)e.value='';});
+  var ic=document.getElementById('ic-course');if(ic)ic.selectedIndex=0;
+  m7CloseModal('m7-issue-cert'); m7Toast('Certificate '+cert.certId+' issued to '+(u?u.name:email));
+  m7Log('Certificate issued: '+cert.certId+' to '+email); m7RenderCerts();
+}
+function m7PreviewCert(certId) {
+  var certs=m7GetCerts(); var c=certs.find(function(x){return x.certId===certId;}); if(!c){m7Toast('Not found',true);return;}
+  var el=document.getElementById('m7-receipt-content'); if(!el) return;
+  el.innerHTML='<div style="text-align:center;border:3px double #c8921a;padding:24px;border-radius:8px;background:#fdfbf5">'
+    +'<div style="font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:#c8921a;margin-bottom:6px">Caritas of Hope Institute</div>'
+    +'<div style="font-size:11px;color:#6b7280;margin-bottom:14px">Professional Training · Nairobi, Kenya</div>'
+    +'<div style="font-size:12px;color:#6b7280;margin-bottom:6px">This is to certify that</div>'
+    +'<div style="font-family:\'DM Serif Display\',serif;font-size:24px;color:#0d1f3c;margin-bottom:6px">'+c.learnerName+'</div>'
+    +'<div style="font-size:12px;color:#6b7280;margin-bottom:4px">has successfully completed</div>'
+    +'<div style="font-size:15px;font-weight:700;color:#0d1f3c;margin-bottom:4px">'+c.course+'</div>'
+    +'<div style="font-size:12px;color:#6b7280;margin-bottom:14px">with a score of <strong style="color:#15803d">'+c.score+'%</strong></div>'
+    +'<div style="display:flex;justify-content:space-between;margin-top:14px;padding-top:12px;border-top:1px solid #e5e0d5;font-size:11px;color:#374151">'
+    +'<div><strong>'+c.issuedDate+'</strong><br><span style="color:#9ca3af">Issued</span></div>'
+    +'<div style="text-align:center"><div style="font-family:monospace;font-size:10px;color:#c8921a">'+c.certId+'</div><span style="color:#9ca3af">Certificate ID</span></div>'
+    +'<div style="text-align:right"><strong>'+(c.instructor||'COHI')+'</strong><br><span style="color:#9ca3af">Instructor</span></div>'
+    +'</div></div>';
+  m7OpenModal('m7-receipt');
+}
+function m7ExportCerts() {
+  var certs=m7GetCerts(); if(!certs.length){m7Toast('No certs to export',true);return;}
+  var csv='CertID,Learner,Email,Course,Score,Issued,Expiry\n';
+  certs.forEach(function(c){csv+=[c.certId,c.learnerName,c.learnerEmail,c.course,c.score,c.issuedDate,c.expiryDate].join(',')+'\n';});
+  var a=document.createElement('a');a.href='data:text/csv,'+encodeURIComponent(csv);a.download='cohi-certs.csv';a.click();
+}
+
+/* ── COURSES ── */
+function m7RenderCourses() {
+  var courses=m7GetCourses();
+  var el=document.getElementById('m7cr-summary');if(el)el.textContent=courses.length+' courses';
+  var tb=document.getElementById('m7cr-tbody');if(!tb)return;
+  var catChip={'Health & Safety':'chip-g','Mental Health':'chip-p','Governance':'chip-a','Humanitarian':'chip-b','Environment':'chip-g'};
+  tb.innerHTML=courses.length?courses.map(function(c,idx){
+    var chip=catChip[c.cat]||'chip-gr'; var sc=c.status==='active'?'chip-g':'chip-a';
+    return '<tr><td><div style="font-weight:600">'+c.title+'</div><div style="font-size:11.5px;color:#6b7280">'+(c.instructor||'—')+'</div></td>'
+      +'<td><span class="chip '+chip+'">'+c.cat+'</span></td>'
+      +'<td style="font-weight:700;color:#15803d">KSh '+(c.price||0).toLocaleString()+'</td>'
+      +'<td>'+(c.dur||'—')+'</td>'
+      +'<td><span class="chip '+sc+'">'+c.status+'</span></td>'
+      +'<td><div class="acts"><button class="btn-r" data-i="'+idx+'" onclick="m7DelCourse(parseInt(this.dataset.i))">Del</button></div></td></tr>';
+  }).join(''):'<tr><td colspan="6" style="text-align:center;padding:30px;color:#9ca3af">No courses found</td></tr>';
+}
+function m7DoAddCourse() {
+  var title=(document.getElementById('ac-title')||{value:''}).value.trim();
+  if(!title){m7Toast('Course title required',true);return;}
+  var courses=m7GetCourses();
+  courses.push({id:'c'+Date.now(),title:title,cat:(document.getElementById('ac-cat')||{value:'Other'}).value,price:parseInt((document.getElementById('ac-price')||{value:'0'}).value)||0,dur:(document.getElementById('ac-dur')||{value:''}).value.trim(),max:parseInt((document.getElementById('ac-max')||{value:'20'}).value)||20,instructor:(document.getElementById('ac-instr')||{value:''}).value.trim(),status:(document.getElementById('ac-status')||{value:'active'}).value,learners:0});
+  m7SaveCourses(courses);
+  ['ac-title','ac-price','ac-dur','ac-max','ac-instr'].forEach(function(id){var e=document.getElementById(id);if(e)e.value='';});
+  m7CloseModal('m7-add-course'); m7Toast('Course added: '+title); m7RenderCourses();
+}
+function m7DelCourse(idx) {
+  var courses=m7GetCourses();
+  if(!courses[idx]||!confirm('Delete "'+courses[idx].title+'"?')) return;
+  courses.splice(idx,1); m7SaveCourses(courses); m7Toast('Course deleted'); m7RenderCourses();
+}
+
+/* ── ANALYTICS ── */
+function m7RenderAnalytics() {
+  var users=m7GetUsers(),pays=m7GetPays(),certs=m7GetCerts();
+  var uArr=Object.values(users);
+  var l=uArr.filter(function(u){return u.role==='student';}).length;
+  var r=pays.filter(function(p){return p.status==='verified';}).reduce(function(a,p){return a+(p.amount||0);},0);
+  var c=certs.filter(function(c){return c.status==='issued';}).length;
+  var v=pays.filter(function(p){return p.status==='verified';}).length;
+  function sv(id,val){var e=document.getElementById(id);if(e)e.textContent=val;}
+  sv('m7an-l',l); sv('m7an-r','KSh '+r.toLocaleString()); sv('m7an-c',c); sv('m7an-v',v);
+  // Revenue by course
+  var rc={}; pays.filter(function(p){return p.status==='verified';}).forEach(function(p){rc[p.course]=(rc[p.course]||0)+p.amount;});
+  var rcEl=document.getElementById('m7an-rev-courses');
+  if(rcEl){var ents=Object.entries(rc).sort(function(a,b){return b[1]-a[1];});var mx=ents.length?ents[0][1]:1;
+    rcEl.innerHTML=ents.length?ents.map(function(e){var pct=Math.round(e[1]/mx*100);return '<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:3px"><span>'+e[0]+'</span><strong>KSh '+e[1].toLocaleString()+'</strong></div><div class="mini-bar"><div class="mini-fill" style="width:'+pct+'%;background:#c8921a"></div></div></div>';}).join(''):'<p style="color:#9ca3af;font-size:13px">No payment data yet</p>';}
+  // County
+  var county={}; uArr.filter(function(u){return u.role==='student'&&u.county;}).forEach(function(u){county[u.county]=(county[u.county]||0)+1;});
+  var ctEl=document.getElementById('m7an-county');
+  if(ctEl){var cents=Object.entries(county).sort(function(a,b){return b[1]-a[1];});ctEl.innerHTML=cents.length?cents.map(function(e){return '<tr><td>'+e[0]+'</td><td style="text-align:right;font-weight:700">'+e[1]+'</td></tr>';}).join(''):'<tr><td colspan="2" style="color:#9ca3af;text-align:center;padding:12px">No data yet</td></tr>';}
+}
+
+/* ── ENROLMENTS ── */
+function m7RenderEnrolments() {
+  var users=m7GetUsers(),pays=m7GetPays();
+  var students=Object.entries(users).filter(function(e){return e[1].role==='student';});
+  var el=document.getElementById('m7en-count');if(el)el.textContent=students.length+' enrolment'+(students.length!==1?'s':'');
+  var tb=document.getElementById('m7en-tbody');if(!tb)return;
+  tb.innerHTML=students.length?students.map(function(entry){
+    var email=entry[0],u=entry[1];
+    var pay=pays.find(function(p){return p.learnerEmail===email;});
+    var payChip=pay?('<span class="chip '+(pay.status==='verified'?'chip-g':pay.status==='pending'?'chip-a':'chip-r')+'">'+pay.status+'</span>'):'<span class="chip chip-gr">No payment</span>';
+    var jd=u.createdAt?new Date(u.createdAt).toLocaleDateString('en-KE',{day:'numeric',month:'short',year:'numeric'}):'-';
+    return '<tr><td style="font-weight:600">'+u.name+'</td><td style="font-size:12px;color:#6b7280">'+email+'</td><td style="font-size:12.5px">'+(u.course||'-')+'</td><td>'+(u.county||'-')+'</td><td style="font-size:12px;color:#6b7280">'+jd+'</td><td>'+payChip+'</td></tr>';
+  }).join(''):'<tr><td colspan="6" style="text-align:center;padding:30px;color:#9ca3af">No enrolments yet</td></tr>';
+}
+function m7ExportEnrolments() {
+  var users=m7GetUsers(),pays=m7GetPays();
+  var csv='Name,Email,Course,County,Joined,Payment\n';
+  Object.entries(users).filter(function(e){return e[1].role==='student';}).forEach(function(entry){
+    var email=entry[0],u=entry[1],pay=pays.find(function(p){return p.learnerEmail===email;});
+    csv+=[u.name,email,u.course||'',u.county||'',u.createdAt||'',pay?pay.status:'none'].join(',')+'\n';
+  });
+  var a=document.createElement('a');a.href='data:text/csv,'+encodeURIComponent(csv);a.download='cohi-enrolments.csv';a.click();
+}
+function m7ExportUsers() {
+  var users=m7GetUsers();
+  var csv='Name,Email,Role,Course,County,Joined\n';
+  Object.entries(users).filter(function(e){return e[1].role!=='admin';}).forEach(function(entry){
+    var email=entry[0],u=entry[1];
+    csv+=[u.name,email,u.role,u.course||'',u.county||'',u.createdAt||''].join(',')+'\n';
+  });
+  var a=document.createElement('a');a.href='data:text/csv,'+encodeURIComponent(csv);a.download='cohi-users.csv';a.click();
+}
+
+/* ── LOGS ── */
+var m7Logs=[];
+function m7Log(msg){
+  try{m7Logs=JSON.parse(localStorage.getItem('cohi_logs')||'[]');}catch(e){m7Logs=[];}
+  m7Logs.unshift({msg:msg,time:new Date().toLocaleTimeString('en-KE')});
+  if(m7Logs.length>100)m7Logs.pop();
+  try{localStorage.setItem('cohi_logs',JSON.stringify(m7Logs));}catch(e){}
+}
+function m7RenderLogs(){
+  try{m7Logs=JSON.parse(localStorage.getItem('cohi_logs')||'[]');}catch(e){m7Logs=[];}
+  var el=document.getElementById('m7log-body');if(!el)return;
+  el.innerHTML=m7Logs.length?m7Logs.map(function(l){return '<div style="display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid #f0ece3"><div style="width:7px;height:7px;border-radius:50%;background:#c8921a;margin-top:5px;flex-shrink:0"></div><div><div style="font-size:13.5px;color:#0d1f3c">'+l.msg+'</div><div style="font-size:11.5px;color:#94a3b8">'+l.time+'</div></div></div>';}).join(''):'<p style="color:#9ca3af;text-align:center;padding:20px">No activity logged yet</p>';
+}
+function m7ClearLogs(){if(!confirm('Clear all logs?'))return;m7Logs=[];try{localStorage.removeItem('cohi_logs');}catch(e){}m7RenderLogs();m7Toast('Logs cleared');}
+
+/* ── SETTINGS ── */
+function m7SaveSettings() {
+  m7Toast('Settings saved (localStorage only)');
+}
+
+/* ── SEARCH ── */
+function m7Search(q) {
+  if(!q) return;
+  q=q.toLowerCase();
+  var users=m7GetUsers();
+  var found=Object.entries(users).filter(function(e){
+    return (e[1].name||'').toLowerCase().includes(q)||(e[0]||'').toLowerCase().includes(q);
+  });
+  if(found.length){m7Page('users',document.getElementById('m7nav-users'));}
+  else{m7Toast('No results for: '+q,true);}
+}
+
+/* ── INIT ── */
+document.addEventListener('DOMContentLoaded',function(){
+  m7InitDash();
+  // Init date on ic-date
+  var d=document.getElementById('ic-date');
+  if(d)d.value=new Date().toISOString().split('T')[0];
+});
+
+// Aliases for backward compatibility with shell
+function showAdminPage(key,btn){
+  var navBtn=document.getElementById('m7nav-'+key)||btn;
+  m7Page(key,navBtn);
+}
+function adminToast(msg){m7Toast(msg);}
+function renderUserTable(){m7RenderUsers();}
+function openModal(id){
+  // Map old modal IDs to new ones
+  var map={'addUserModal':'m7-add-user','addInstructorModal':'m7-add-instructor',
+           'recordPayModal':'m7-record-pay','issueCertModal':'m7-issue-cert',
+           'addCourseModal':'m7-add-course','editUserModal':'m7-edit-user','receiptModal':'m7-receipt'};
+  m7OpenModal(map[id]||id);
+}
+function closeModal(id){
+  var map={'addUserModal':'m7-add-user','addInstructorModal':'m7-add-instructor',
+           'recordPayModal':'m7-record-pay','issueCertModal':'m7-issue-cert',
+           'addCourseModal':'m7-add-course','editUserModal':'m7-edit-user','receiptModal':'m7-receipt'};
+  m7CloseModal(map[id]||id);
+}
+</script>
+</div><!-- /panel-m7 -->
+<!-- ════════════ PANEL M8: CERTIFICATES ════════════ -->
+<div class="module-panel" id="panel-m8">
+<div style="max-width:760px;margin:60px auto;padding:20px">
+  <div style="text-align:center;margin-bottom:32px">
+    <div style="font-size:48px;margin-bottom:12px">🏆</div>
+    <h1 style="font-family:'DM Serif Display',serif;font-size:28px;color:#0d1f3c;margin-bottom:8px">Certificate Verification</h1>
+    <p style="font-size:15px;color:#6b7280">Verify the authenticity of a Caritas of Hope Institute certificate</p>
+  </div>
+  <div style="background:#fff;border-radius:14px;padding:28px;border:1px solid #e5e0d5;box-shadow:0 4px 20px rgba(13,31,60,.08)">
+    <label style="display:block;font-size:12px;font-weight:700;color:#374151;margin-bottom:8px;text-transform:uppercase;letter-spacing:.04em">Enter Certificate ID</label>
+    <div style="display:flex;gap:10px">
+      <input id="certVerifyInput" type="text" placeholder="e.g. COHI-CERT-2025-AB1CD"
+        style="flex:1;padding:11px 14px;border:1.5px solid #e5e0d5;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:14px;color:#0d1f3c;outline:none"/>
+      <button onclick="m8VerifyCert()" style="padding:11px 22px;background:#0d1f3c;color:#fff;border:none;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap">Verify</button>
+    </div>
+    <div id="cert-verify-result" style="margin-top:18px"></div>
+  </div>
+</div>
+<script>
+function m8VerifyCert() {
+  var val = (document.getElementById('certVerifyInput')||{value:''}).value.trim();
+  var el  = document.getElementById('cert-verify-result');
+  if (!el) return;
+  if (!val) { el.innerHTML = '<div style="color:#991b1b;font-size:14px">Please enter a certificate ID.</div>'; return; }
+  var certs = [];
+  try { certs = JSON.parse(localStorage.getItem('cohi_certs')||'[]'); } catch(e){}
+  var cert = certs.find(function(c){ return c.certId === val; });
+  if (cert) {
+    el.innerHTML = '<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:20px">'
+      + '<div style="font-size:15px;font-weight:700;color:#15803d;margin-bottom:12px">✅ Certificate Verified</div>'
+      + '<table style="width:100%;font-size:13.5px;border-collapse:collapse">'
+      + '<tr><td style="padding:5px 0;color:#6b7280;width:35%">Certificate ID</td><td style="font-family:monospace;font-weight:700">'+cert.certId+'</td></tr>'
+      + '<tr><td style="padding:5px 0;color:#6b7280">Holder</td><td style="font-weight:600">'+cert.learnerName+'</td></tr>'
+      + '<tr><td style="padding:5px 0;color:#6b7280">Course</td><td>'+cert.course+'</td></tr>'
+      + '<tr><td style="padding:5px 0;color:#6b7280">Score</td><td style="color:#15803d;font-weight:700">'+cert.score+'%</td></tr>'
+      + '<tr><td style="padding:5px 0;color:#6b7280">Issued</td><td>'+cert.issuedDate+'</td></tr>'
+      + '<tr><td style="padding:5px 0;color:#6b7280">Expires</td><td>'+cert.expiryDate+'</td></tr>'
+      + '<tr><td style="padding:5px 0;color:#6b7280">Instructor</td><td>'+(cert.instructor||'COHI')+'</td></tr>'
+      + '</table></div>';
+  } else {
+    el.innerHTML = '<div style="background:#fee2e2;border:1px solid #fecaca;border-radius:10px;padding:16px;font-size:14px;color:#991b1b">'
+      + '❌ Certificate not found. Please check the ID and try again.</div>';
+  }
+}
+</script>
+</div><!-- /panel-m8 -->
+
+
+</body>
+</html>
